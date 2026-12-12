@@ -5,6 +5,7 @@
 - [2023](#advent-of-code-2023)
 - [2024](#advent-of-code-2024)
 - [2025](#advent-of-code-2025)
+- [2026](#advent-of-code-2026)
 
 # [Advent of Code 2022](https://adventofcode.com/2022)
 
@@ -196,3 +197,41 @@ cargo test
 | [Day 11: Reactor](https://adventofcode.com/2025/day/11) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2025/day11/src/main.rs) |
 | [Day 12: Christmas Tree Farm](https://adventofcode.com/2025/day/12) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2025/day12/src/main.rs) |
 
+
+<br><br>
+
+# [Advent of Code 2026](https://adventofcode.com/2026)
+
+### Run
+To run navigate to the folder and run:
+ ```
+ cargo run
+ ```
+
+eg
+```
+cd 2026/day01
+cargo run
+```
+
+### Test
+You can also check tests by running:
+```
+cargo test
+```
+
+### Contents
+| Puzzle|Code (Part 1 and 2)|
+|-------|----|
+| [Day 01: TBD](https://adventofcode.com/2026/day/1) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day01/src/main.rs) |
+| [Day 02: TBD](https://adventofcode.com/2026/day/2) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day02/src/main.rs) |
+| [Day 03: TBD](https://adventofcode.com/2026/day/3) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day03/src/main.rs) |
+| [Day 04: TBD](https://adventofcode.com/2026/day/4) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day04/src/main.rs) |
+| [Day 05: TBD](https://adventofcode.com/2026/day/5) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day05/src/main.rs) |
+| [Day 06: TBD](https://adventofcode.com/2026/day/6) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day06/src/main.rs) |
+| [Day 07: TBD](https://adventofcode.com/2026/day/7) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day07/src/main.rs) |
+| [Day 08: TBD](https://adventofcode.com/2026/day/8) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day08/src/main.rs) |
+| [Day 09: TBD](https://adventofcode.com/2026/day/9) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day09/src/main.rs) |
+| [Day 10: TBD](https://adventofcode.com/2026/day/10) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day10/src/main.rs) |
+| [Day 11: TBD](https://adventofcode.com/2026/day/11) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day11/src/main.rs) |
+| [Day 12: TBD](https://adventofcode.com/2026/day/12) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day12/src/main.rs) |
