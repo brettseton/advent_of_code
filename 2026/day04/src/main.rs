@@ -1,12 +1,39 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn part1(_input: &str) -> i32 {
-    0
+const UNREADABLE: u8 = b'?';
+
+struct Barcode<'a>(&'a [u8]);
+
+impl Barcode<'_> {
+    fn min_instructions(&self) -> usize {
+        let len = self.0.len();
+        (1..len).find(|&length| self.fits(length)).unwrap_or(len)
+    }
+
+    fn fits(&self, length: usize) -> bool {
+        (0..length).all(|start| {
+            let mut readable = self.0[start..]
+                .iter()
+                .step_by(length)
+                .filter(|&&cell| cell != UNREADABLE);
+            readable
+                .next()
+                .is_none_or(|first| readable.all(|cell| cell == first))
+        })
+    }
 }
 
-fn part2(_input: &str) -> i32 {
-    0
+fn part1(input: &str) -> usize {
+    input
+        .lines()
+        .map(|line| Barcode(line.as_bytes()).min_instructions())
+        .sum()
+}
+
+fn part2(input: &str) -> usize {
+    let document: Vec<u8> = input.lines().flat_map(str::bytes).collect();
+    Barcode(&document).min_instructions()
 }
 
 fn main() {
@@ -23,21 +50,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 0);
+        assert_eq!(part1(TEST_INPUT_1), 16);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 0);
+        assert_eq!(part1(TEST_INPUT_2), 8066);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 0);
+        assert_eq!(part2(TEST_INPUT_1), 29);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 0);
+        assert_eq!(part2(TEST_INPUT_2), 1959);
     }
 }
