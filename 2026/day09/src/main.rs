@@ -1,12 +1,285 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn part1(_input: &str) -> i32 {
-    0
+const COLUMN_WEIGHT: u64 = 1000;
+const ALL_SIDES: u8 = 0b1111;
+
+#[derive(Clone, Copy)]
+enum Direction {
+    Up,
+    Right,
+    Down,
+    Left,
 }
 
-fn part2(_input: &str) -> i32 {
-    0
+impl Direction {
+    const ALL: [Self; 4] = [Self::Up, Self::Right, Self::Down, Self::Left];
+
+    fn bit(self) -> u8 {
+        1 << self as u8
+    }
+
+    fn opposite(self) -> Self {
+        Self::ALL[(self as usize + 2) % 4]
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Shape {
+    Vertical,
+    Horizontal,
+    DownRight,
+    DownLeft,
+    UpRight,
+    UpLeft,
+}
+
+impl Shape {
+    const ALL: [Self; 6] = [
+        Self::Vertical,
+        Self::Horizontal,
+        Self::DownRight,
+        Self::DownLeft,
+        Self::UpRight,
+        Self::UpLeft,
+    ];
+
+    fn parse(symbol: u8) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|shape| b"|-F7LJ"[*shape as usize] == symbol)
+    }
+
+    fn from_sides(sides: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|shape| shape.sides() == sides)
+    }
+
+    fn sides(self) -> u8 {
+        use Direction::*;
+        let [a, b] = match self {
+            Self::Vertical => [Up, Down],
+            Self::Horizontal => [Left, Right],
+            Self::DownRight => [Down, Right],
+            Self::DownLeft => [Down, Left],
+            Self::UpRight => [Up, Right],
+            Self::UpLeft => [Up, Left],
+        };
+        a.bit() | b.bit()
+    }
+
+    fn print_time(self) -> u64 {
+        [2, 3, 5, 7, 11, 13][self as usize]
+    }
+}
+
+struct Board {
+    stride: usize,
+    traces: Vec<bool>,
+    given: Vec<(usize, Shape)>,
+}
+
+impl Board {
+    fn parse(input: &str) -> Self {
+        let rows: Vec<&[u8]> = input.lines().map(str::as_bytes).collect();
+        let width = rows.first().map_or(0, |row| row.len());
+        let stride = width + 2;
+        let mut traces = vec![false; stride * (rows.len() + 2)];
+        let mut given = Vec::new();
+        for (row, line) in rows.iter().enumerate() {
+            assert_eq!(line.len(), width, "row {row} is ragged");
+            for (col, &symbol) in line.iter().enumerate() {
+                let cell = (row + 1) * stride + col + 1;
+                traces[cell] = symbol != b'#';
+                if symbol != b'#' && symbol != b'.' {
+                    let shape = Shape::parse(symbol)
+                        .unwrap_or_else(|| panic!("unknown tile {:?}", char::from(symbol)));
+                    given.push((cell, shape));
+                }
+            }
+        }
+        Self {
+            stride,
+            traces,
+            given,
+        }
+    }
+
+    fn neighbour(&self, cell: usize, direction: Direction) -> usize {
+        match direction {
+            Direction::Up => cell - self.stride,
+            Direction::Down => cell + self.stride,
+            Direction::Left => cell - 1,
+            Direction::Right => cell + 1,
+        }
+    }
+
+    fn direction_between(&self, from: usize, to: usize) -> Option<Direction> {
+        Direction::ALL
+            .into_iter()
+            .find(|&direction| self.neighbour(from, direction) == to)
+    }
+
+    fn deduce(&self, rule: Rule) -> Wiring<'_> {
+        let mut wiring = Wiring::new(self, rule);
+        for &(cell, shape) in &self.given {
+            for direction in Direction::ALL {
+                wiring.set(cell, direction, shape.sides() & direction.bit() != 0);
+            }
+        }
+        wiring.settle();
+        if let Some(paths) = &wiring.paths {
+            assert_eq!(
+                paths.links, paths.traces,
+                "the loop cannot be finished without guessing"
+            );
+        }
+        wiring
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Rule {
+    Local,
+    SingleLoop,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Sides {
+    on: u8,
+    off: u8,
+}
+
+struct Paths {
+    other_end: Vec<usize>,
+    links: usize,
+    traces: usize,
+}
+
+impl Paths {
+    fn link(&mut self, a: usize, b: usize) -> Option<(usize, usize)> {
+        self.links += 1;
+        let (end_a, end_b) = (self.other_end[a], self.other_end[b]);
+        if end_a == b {
+            assert_eq!(self.links, self.traces, "a loop closes without every trace");
+            return None;
+        }
+        self.other_end[end_a] = end_b;
+        self.other_end[end_b] = end_a;
+        let single_link = (end_a, end_b) == (a, b);
+        (!single_link && self.links + 1 < self.traces).then_some((end_a, end_b))
+    }
+}
+
+struct Wiring<'a> {
+    board: &'a Board,
+    sides: Vec<Sides>,
+    pending: Vec<usize>,
+    paths: Option<Paths>,
+}
+
+impl<'a> Wiring<'a> {
+    fn new(board: &'a Board, rule: Rule) -> Self {
+        let mut sides = vec![
+            Sides {
+                on: 0,
+                off: ALL_SIDES
+            };
+            board.traces.len()
+        ];
+        let mut pending = Vec::new();
+        for (cell, _) in board.traces.iter().enumerate().filter(|(_, &trace)| trace) {
+            sides[cell].off = Direction::ALL
+                .into_iter()
+                .filter(|&direction| !board.traces[board.neighbour(cell, direction)])
+                .fold(0, |off, direction| off | direction.bit());
+            pending.push(cell);
+        }
+        let paths = (rule == Rule::SingleLoop).then(|| Paths {
+            other_end: (0..board.traces.len()).collect(),
+            links: 0,
+            traces: pending.len(),
+        });
+        Self {
+            board,
+            sides,
+            pending,
+            paths,
+        }
+    }
+
+    fn set(&mut self, cell: usize, direction: Direction, on: bool) {
+        let known = self.sides[cell];
+        if (known.on | known.off) & direction.bit() != 0 {
+            assert_eq!(
+                known.on & direction.bit() != 0,
+                on,
+                "conflicting wiring at {cell}"
+            );
+            return;
+        }
+        let next = self.board.neighbour(cell, direction);
+        let (here, there) = (direction.bit(), direction.opposite().bit());
+        if on {
+            self.sides[cell].on |= here;
+            self.sides[next].on |= there;
+        } else {
+            self.sides[cell].off |= here;
+            self.sides[next].off |= there;
+        }
+        self.pending.extend([cell, next]);
+        let ends = match (&mut self.paths, on) {
+            (Some(paths), true) => paths.link(cell, next),
+            _ => None,
+        };
+        if let Some((a, b)) = ends {
+            if let Some(direction) = self.board.direction_between(a, b) {
+                self.set(a, direction, false);
+            }
+        }
+    }
+
+    fn settle(&mut self) {
+        while let Some(cell) = self.pending.pop() {
+            if !self.board.traces[cell] {
+                continue;
+            }
+            let Sides { on, off } = self.sides[cell];
+            let unknown = ALL_SIDES & !(on | off);
+            assert!(
+                on.count_ones() <= 2 && off.count_ones() <= 2,
+                "no trace fits the tile at {cell}"
+            );
+            if unknown == 0 || (on.count_ones() < 2 && off.count_ones() < 2) {
+                continue;
+            }
+            let connect = off.count_ones() == 2;
+            for direction in Direction::ALL {
+                if unknown & direction.bit() != 0 {
+                    self.set(cell, direction, connect);
+                }
+            }
+        }
+    }
+
+    fn print_time(&self) -> u64 {
+        self.sides
+            .iter()
+            .enumerate()
+            .filter_map(|(cell, sides)| {
+                let shape = Shape::from_sides(sides.on)?;
+                let (row, col) = (cell / self.board.stride - 1, cell % self.board.stride - 1);
+                Some(shape.print_time() * (1 + row as u64 + COLUMN_WEIGHT * col as u64))
+            })
+            .sum()
+    }
+}
+
+fn part1(input: &str) -> u64 {
+    Board::parse(input).deduce(Rule::Local).print_time()
+}
+
+fn part2(input: &str) -> u64 {
+    Board::parse(input).deduce(Rule::SingleLoop).print_time()
 }
 
 fn main() {
@@ -23,21 +296,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 0);
+        assert_eq!(part1(TEST_INPUT_1), 290521);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 0);
+        assert_eq!(part1(TEST_INPUT_2), 7937823281);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 0);
+        assert_eq!(part2(TEST_INPUT_1), 662985);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 0);
+        assert_eq!(part2(TEST_INPUT_2), 8778441737);
     }
 }
