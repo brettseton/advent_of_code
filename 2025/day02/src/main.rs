@@ -101,7 +101,7 @@ impl Ranges {
         )
     }
 
-    fn invalid_sum(&self, strategy: impl LengthStrategy) -> i64 {
+    fn invalid_sum(&self, strategy: &impl LengthStrategy) -> i64 {
         let mut total_sum = 0;
 
         for range in &self.0 {
@@ -123,11 +123,11 @@ impl Ranges {
 }
 
 fn part1(input: &str) -> i64 {
-    Ranges::parse(input).invalid_sum(HalfLengthStrategy)
+    Ranges::parse(input).invalid_sum(&HalfLengthStrategy)
 }
 
 fn part2(input: &str) -> i64 {
-    Ranges::parse(input).invalid_sum(AnyDivisorStrategy)
+    Ranges::parse(input).invalid_sum(&AnyDivisorStrategy)
 }
 
 fn main() {
@@ -144,21 +144,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 1227775554);
+        assert_eq!(part1(TEST_INPUT_1), 1_227_775_554);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 38437576669);
+        assert_eq!(part1(TEST_INPUT_2), 38_437_576_669);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 4174379265);
+        assert_eq!(part2(TEST_INPUT_1), 4_174_379_265);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 49046150754);
+        assert_eq!(part2(TEST_INPUT_2), 49_046_150_754);
     }
 }

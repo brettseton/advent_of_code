@@ -138,7 +138,7 @@ fn main() {
     println!("Part 1 test 2: {}", part1(TEST_INPUT_2, 64));
 
     println!("Part 2 test 1: {}", part2(TEST_INPUT_1, 500));
-    println!("Part 2 test 2: {}", part2(TEST_INPUT_2, 26501365));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2, 26_501_365));
 }
 
 #[cfg(test)]
@@ -157,11 +157,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1, 500), 167004);
+        assert_eq!(part2(TEST_INPUT_1, 500), 167_004);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2, 26501365), 631357596621921);
+        assert_eq!(part2(TEST_INPUT_2, 26_501_365), 631_357_596_621_921);
     }
 }

@@ -68,8 +68,7 @@ impl Rules {
                 .iter()
                 .filter(|(k, _)| *k != &'J')
                 .max_by_key(|&(_, &v)| v)
-                .map(|(k, &v)| (*k, v))
-                .unwrap_or(('J', 0));
+                .map_or(('J', 0), |(k, &v)| (*k, v));
 
             char_counts
                 .entry(largest_key)
@@ -85,7 +84,7 @@ impl Rules {
 
 struct Hand {
     cards: String,
-    hand_type: HandType,
+    kind: HandType,
     bet: usize,
     rules: Rules,
 }
@@ -97,17 +96,17 @@ impl Hand {
         let bet = fields.next().expect("no bet?").parse().expect("no bet?");
         Self {
             cards: cards.to_string(),
-            hand_type: rules.hand_type(cards),
+            kind: rules.hand_type(cards),
             bet,
             rules,
         }
     }
 
     fn cmp(&self, other: &Self) -> Ordering {
-        let hand_type_cmp = self.hand_type.cmp(&other.hand_type);
+        let kind_cmp = self.kind.cmp(&other.kind);
 
-        if hand_type_cmp != Ordering::Equal {
-            return hand_type_cmp;
+        if kind_cmp != Ordering::Equal {
+            return kind_cmp;
         }
 
         for (a, b) in self.cards.chars().zip(other.cards.chars()) {
@@ -138,7 +137,7 @@ impl Game {
     }
 
     fn total_winnings(mut self) -> usize {
-        self.hands.sort_by(|a, b| a.cmp(b));
+        self.hands.sort_by(Hand::cmp);
         self.hands
             .iter()
             .rev()
@@ -175,7 +174,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 249390788);
+        assert_eq!(part1(TEST_INPUT_2), 249_390_788);
     }
 
     #[test]
@@ -185,6 +184,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 248750248);
+        assert_eq!(part2(TEST_INPUT_2), 248_750_248);
     }
 }

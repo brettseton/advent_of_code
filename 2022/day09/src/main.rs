@@ -22,13 +22,13 @@ impl Point {
 }
 
 trait FollowStrategy {
-    fn follow(&self, leader: &Point, follower: &mut Point);
+    fn follow(&self, leader: Point, follower: &mut Point);
 }
 
 struct StandardFollowStrategy;
 
 impl FollowStrategy for StandardFollowStrategy {
-    fn follow(&self, leader: &Point, follower: &mut Point) {
+    fn follow(&self, leader: Point, follower: &mut Point) {
         let dx = leader.x - follower.x;
         let dy = leader.y - follower.y;
 
@@ -115,13 +115,13 @@ impl<'a, S: FollowStrategy> Rope<'a, S> {
 
                 for i in 1..self.knots.len() {
                     let leader = self.knots[i - 1];
-                    self.strategy.follow(&leader, &mut self.knots[i]);
+                    self.strategy.follow(leader, &mut self.knots[i]);
                 }
                 visited.insert(self.knots[tail_idx]);
             }
         }
 
-        visited.len() as i32
+        i32::try_from(visited.len()).expect("visited count fits in i32")
     }
 }
 

@@ -44,8 +44,8 @@ struct Coord {
 impl Coord {
     const fn new(row: usize, col: usize) -> Self {
         Self {
-            row: row as isize,
-            col: col as isize,
+            row: row.cast_signed(),
+            col: col.cast_signed(),
         }
     }
 
@@ -115,22 +115,23 @@ impl Grid {
         self.cells.first().map_or(0, Vec::len)
     }
 
+    fn position(&self, coord: Coord) -> Option<(usize, usize)> {
+        let (row, col) = (coord.row.cast_unsigned(), coord.col.cast_unsigned());
+        (row < self.rows() && col < self.cols()).then_some((row, col))
+    }
+
     fn contains(&self, coord: Coord) -> bool {
-        coord.row >= 0
-            && coord.row < self.rows() as isize
-            && coord.col >= 0
-            && coord.col < self.cols() as isize
+        self.position(coord).is_some()
     }
 
     fn get(&self, coord: Coord) -> Option<Cell> {
-        self.contains(coord)
-            .then(|| self.cells[coord.row as usize][coord.col as usize])
+        self.position(coord).map(|(row, col)| self.cells[row][col])
     }
 
     fn set(&mut self, coord: Coord, value: Cell) {
-        debug_assert!(self.contains(coord), "Coord out of bounds: {:?}", coord);
-        if self.contains(coord) {
-            self.cells[coord.row as usize][coord.col as usize] = value;
+        debug_assert!(self.contains(coord), "Coord out of bounds: {coord:?}");
+        if let Some((row, col)) = self.position(coord) {
+            self.cells[row][col] = value;
         }
     }
 
@@ -147,7 +148,7 @@ impl Index<Coord> for Grid {
     type Output = Cell;
 
     fn index(&self, coord: Coord) -> &Self::Output {
-        &self.cells[coord.row as usize][coord.col as usize]
+        &self.cells[coord.row.cast_unsigned()][coord.col.cast_unsigned()]
     }
 }
 
@@ -169,7 +170,7 @@ struct GridIter<'a> {
     col: usize,
 }
 
-impl<'a> Iterator for GridIter<'a> {
+impl Iterator for GridIter<'_> {
     type Item = (Coord, Cell);
 
     fn next(&mut self) -> Option<Self::Item> {

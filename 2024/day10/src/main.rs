@@ -103,9 +103,12 @@ impl TopoMap {
     }
 
     fn total_score(&self) -> i32 {
-        self.trailheads()
-            .map(|start| self.count_reachable_nines(start))
-            .sum::<usize>() as i32
+        i32::try_from(
+            self.trailheads()
+                .map(|start| self.count_reachable_nines(start))
+                .sum::<usize>(),
+        )
+        .expect("score fits in i32")
     }
 
     fn total_rating(&self) -> i32 {
@@ -116,7 +119,7 @@ impl TopoMap {
             visited.insert(start);
             total_rating += self.count_paths(start, 0, &mut visited);
         }
-        total_rating as i32
+        i32::try_from(total_rating).expect("value fits in i32")
     }
 }
 

@@ -88,8 +88,12 @@ impl Warehouse {
             _ => return,
         };
 
-        let new_col = (self.robot_pos.x as i32 + dx) as usize;
-        let new_row = (self.robot_pos.y as i32 + dy) as usize;
+        let new_col =
+            usize::try_from(i32::try_from(self.robot_pos.x).expect("value fits in i32") + dx)
+                .expect("value fits in usize");
+        let new_row =
+            usize::try_from(i32::try_from(self.robot_pos.y).expect("value fits in i32") + dy)
+                .expect("value fits in usize");
 
         if new_row >= self.grid.len() || new_col >= self.grid[0].len() {
             return;
@@ -152,8 +156,10 @@ impl Warehouse {
                 }
                 _ => {}
             }
-            curr_col = (curr_col as i32 + dx) as usize;
-            curr_row = (curr_row as i32 + dy) as usize;
+            curr_col = usize::try_from(i32::try_from(curr_col).expect("value fits in i32") + dx)
+                .expect("value fits in usize");
+            curr_row = usize::try_from(i32::try_from(curr_row).expect("value fits in i32") + dy)
+                .expect("value fits in usize");
         }
         None
     }
@@ -168,7 +174,8 @@ impl Warehouse {
         }
 
         if dx != 0 {
-            let next_col = (col as i32 + (dx * 2)) as usize;
+            let next_col = usize::try_from(i32::try_from(col).expect("value fits in i32") + dx * 2)
+                .expect("value fits in usize");
             self.can_push_wide_box(row, next_col, dx, dy)
         } else {
             let partner_col = if curr_cell == Cell::BoxLeft {
@@ -177,7 +184,8 @@ impl Warehouse {
                 col - 1
             };
 
-            let next_row = (row as i32 + dy) as usize;
+            let next_row = usize::try_from(i32::try_from(row).expect("value fits in i32") + dy)
+                .expect("value fits in usize");
             self.can_push_wide_box(next_row, partner_col, dx, dy)
                 && self.can_push_wide_box(next_row, col, dx, dy)
         }
@@ -191,7 +199,8 @@ impl Warehouse {
         }
 
         if dx != 0 {
-            let next_col = (col as i32 + dx) as usize;
+            let next_col = usize::try_from(i32::try_from(col).expect("value fits in i32") + dx)
+                .expect("value fits in usize");
             self.push_wide_box(row, next_col, dx, dy);
             self.grid[row][next_col] = curr_cell;
         } else {
@@ -201,7 +210,8 @@ impl Warehouse {
                 col - 1
             };
 
-            let next_row = (row as i32 + dy) as usize;
+            let next_row = usize::try_from(i32::try_from(row).expect("value fits in i32") + dy)
+                .expect("value fits in usize");
 
             self.push_wide_box(next_row, col, dx, dy);
             self.push_wide_box(next_row, partner_col, dx, dy);
@@ -219,11 +229,8 @@ impl Warehouse {
         for (row, grid_row) in self.grid.iter().enumerate() {
             for (col, cell) in grid_row.iter().enumerate() {
                 match cell {
-                    Cell::Box => {
-                        sum += (100 * row + col) as i32;
-                    }
-                    Cell::BoxLeft => {
-                        sum += (100 * row + col) as i32;
+                    Cell::Box | Cell::BoxLeft => {
+                        sum += i32::try_from(100 * row + col).expect("value fits in i32");
                     }
                     _ => {}
                 }
@@ -293,7 +300,7 @@ mod tests {
 
     #[test]
     fn test3_part1() {
-        assert_eq!(part1(TEST_INPUT_3), 1429911);
+        assert_eq!(part1(TEST_INPUT_3), 1_429_911);
     }
 
     #[test]
@@ -308,6 +315,6 @@ mod tests {
 
     #[test]
     fn test3_part2() {
-        assert_eq!(part2(TEST_INPUT_3), 1453087);
+        assert_eq!(part2(TEST_INPUT_3), 1_453_087);
     }
 }

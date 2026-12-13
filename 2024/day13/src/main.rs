@@ -1,7 +1,7 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-const PART2_OFFSET: i64 = 10000000000000;
+const PART2_OFFSET: i64 = 10_000_000_000_000;
 
 #[derive(Debug)]
 struct Point {
@@ -12,18 +12,18 @@ struct Point {
 impl Point {
     fn parse(line: &str) -> Self {
         let parts: Vec<&str> = line.split(", ").collect();
-        let x = if parts[0].contains("+") {
-            parts[0].split("+").nth(1).unwrap()
+        let x = if parts[0].contains('+') {
+            parts[0].split('+').nth(1).unwrap()
         } else {
-            parts[0].split("=").nth(1).unwrap()
+            parts[0].split('=').nth(1).unwrap()
         }
         .parse::<i64>()
         .unwrap();
 
-        let y = if parts[1].contains("+") {
-            parts[1].split("+").nth(1).unwrap()
+        let y = if parts[1].contains('+') {
+            parts[1].split('+').nth(1).unwrap()
         } else {
-            parts[1].split("=").nth(1).unwrap()
+            parts[1].split('=').nth(1).unwrap()
         }
         .parse::<i64>()
         .unwrap();
@@ -125,11 +125,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 875318608908);
+        assert_eq!(part2(TEST_INPUT_1), 875_318_608_908);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 73267584326867);
+        assert_eq!(part2(TEST_INPUT_2), 73_267_584_326_867);
     }
 }

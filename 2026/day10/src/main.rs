@@ -171,15 +171,19 @@ enum Steps {
 impl Steps {
     fn new(states: u64) -> Self {
         if states <= DENSE_STATE_LIMIT {
-            Self::Dense(vec![UNREACHABLE; states as usize])
+            Self::Dense(vec![UNREACHABLE; Self::slot(states)])
         } else {
             Self::Sparse(HashMap::new())
         }
     }
 
+    fn slot(state: u64) -> usize {
+        usize::try_from(state).expect("dense states fit in memory, so they fit in usize")
+    }
+
     fn get(&self, state: u64) -> u16 {
         match self {
-            Self::Dense(steps) => steps[state as usize],
+            Self::Dense(steps) => steps[Self::slot(state)],
             Self::Sparse(steps) => steps.get(&state).copied().unwrap_or(UNREACHABLE),
         }
     }
@@ -189,7 +193,7 @@ impl Steps {
             return false;
         }
         match self {
-            Self::Dense(steps) => steps[state as usize] = sent,
+            Self::Dense(steps) => steps[Self::slot(state)] = sent,
             Self::Sparse(steps) => {
                 steps.insert(state, sent);
             }
@@ -273,6 +277,10 @@ impl Region {
             })
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "hot loop: the remainder is below compartment.size(), which fits in u16"
+    )]
     fn unpack(&self, mut state: u64, robots: &mut Vec<Cell>) {
         robots.clear();
         for compartment in &self.compartments {
@@ -361,7 +369,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 33525596160);
+        assert_eq!(part1(TEST_INPUT_2), 33_525_596_160);
     }
 
     #[test]
@@ -371,6 +379,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 620928000);
+        assert_eq!(part2(TEST_INPUT_2), 620_928_000);
     }
 }

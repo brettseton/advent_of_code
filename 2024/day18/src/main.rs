@@ -99,17 +99,17 @@ impl FallingBytes {
             }
 
             for &(dx, dy) in &directions {
-                let new_x = position.x as isize + dx;
-                let new_y = position.y as isize + dy;
+                let new_x = isize::try_from(position.x).expect("value fits in isize") + dx;
+                let new_y = isize::try_from(position.y).expect("value fits in isize") + dy;
 
                 if new_x >= 0
-                    && new_x < grid.len() as isize
+                    && new_x < isize::try_from(grid.len()).expect("value fits in isize")
                     && new_y >= 0
-                    && new_y < grid[0].len() as isize
+                    && new_y < isize::try_from(grid[0].len()).expect("value fits in isize")
                 {
                     let new_position = Position {
-                        x: new_x as usize,
-                        y: new_y as usize,
+                        x: usize::try_from(new_x).expect("value fits in usize"),
+                        y: usize::try_from(new_y).expect("value fits in usize"),
                     };
                     if grid[new_position.y][new_position.x] == '#' {
                         continue;

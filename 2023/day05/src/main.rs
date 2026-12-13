@@ -45,7 +45,7 @@ impl Map {
     }
 
     fn destination(&self, start: usize) -> usize {
-        for source_to_destination in self.source_to_destinations.iter() {
+        for source_to_destination in &self.source_to_destinations {
             if start >= source_to_destination.source_start
                 && start <= source_to_destination.source_start + source_to_destination.range_length
             {
@@ -61,7 +61,7 @@ impl Map {
         let mut all_destination_ranges = Vec::new();
         for seed_range in seed_ranges {
             let mut destination_ranges = Vec::new();
-            for source_to_destination in self.source_to_destinations.iter() {
+            for source_to_destination in &self.source_to_destinations {
                 let start = source_to_destination.source_start;
                 let end =
                     source_to_destination.source_start + source_to_destination.range_length - 1;
@@ -198,7 +198,7 @@ impl Almanac {
                 start: chunks[0],
                 range: chunks[1],
             }];
-            for map in self.maps.iter() {
+            for map in &self.maps {
                 seed_ranges = map.destination_ranges(seed_ranges);
             }
             lowest = lowest
@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 278755257);
+        assert_eq!(part1(TEST_INPUT_2), 278_755_257);
     }
 
     #[test]
@@ -247,6 +247,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 26829166);
+        assert_eq!(part2(TEST_INPUT_2), 26_829_166);
     }
 }

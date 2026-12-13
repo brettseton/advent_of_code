@@ -66,14 +66,13 @@ impl Shape {
     }
 
     fn sides(self) -> u8 {
-        use Direction::*;
         let [a, b] = match self {
-            Self::Vertical => [Up, Down],
-            Self::Horizontal => [Left, Right],
-            Self::DownRight => [Down, Right],
-            Self::DownLeft => [Down, Left],
-            Self::UpRight => [Up, Right],
-            Self::UpLeft => [Up, Left],
+            Self::Vertical => [Direction::Up, Direction::Down],
+            Self::Horizontal => [Direction::Left, Direction::Right],
+            Self::DownRight => [Direction::Down, Direction::Right],
+            Self::DownLeft => [Direction::Down, Direction::Left],
+            Self::UpRight => [Direction::Up, Direction::Right],
+            Self::UpLeft => [Direction::Up, Direction::Left],
         };
         a.bit() | b.bit()
     }
@@ -340,21 +339,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 290521);
+        assert_eq!(part1(TEST_INPUT_1), 290_521);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 7937823281);
+        assert_eq!(part1(TEST_INPUT_2), 7_937_823_281);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 662985);
+        assert_eq!(part2(TEST_INPUT_1), 662_985);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 8778441737);
+        assert_eq!(part2(TEST_INPUT_2), 8_778_441_737);
     }
 }

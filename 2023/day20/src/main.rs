@@ -28,7 +28,7 @@ enum ModuleType {
 #[derive(Clone)]
 struct Module {
     id: ModuleId,
-    module_type: ModuleType,
+    kind: ModuleType,
     destinations: Vec<ModuleId>,
 }
 
@@ -71,7 +71,7 @@ impl Machine {
                 destinations.push(did);
             }
 
-            let module_type = match prefix {
+            let kind = match prefix {
                 Some('%') => ModuleType::FlipFlop { state: false },
                 Some('&') => ModuleType::Conjunction {
                     remembered_pulses: HashMap::new(),
@@ -83,7 +83,7 @@ impl Machine {
                 id,
                 Module {
                     id,
-                    module_type,
+                    kind,
                     destinations,
                 },
             );
@@ -97,7 +97,7 @@ impl Machine {
             } else {
                 modules.push(Module {
                     id,
-                    module_type: ModuleType::Sink,
+                    kind: ModuleType::Sink,
                     destinations: vec![],
                 });
             }
@@ -113,7 +113,7 @@ impl Machine {
                 }
             }
 
-            if let ModuleType::Conjunction { remembered_pulses } = &mut modules[i].module_type {
+            if let ModuleType::Conjunction { remembered_pulses } = &mut modules[i].kind {
                 for input_id in inputs {
                     remembered_pulses.insert(input_id, false);
                 }
@@ -157,7 +157,7 @@ impl Machine {
                 }
 
                 let module = &mut self.modules[signal.to.0];
-                let next_state = match &mut module.module_type {
+                let next_state = match &mut module.kind {
                     ModuleType::Broadcaster => Some(signal.state),
                     ModuleType::FlipFlop { state } => {
                         if signal.state {
@@ -195,9 +195,8 @@ impl Machine {
     }
 
     fn get_output_lcm(&mut self) -> usize {
-        let rx_id = match self.label_to_id.get("rx") {
-            Some(&id) => id,
-            None => return 0,
+        let Some(&rx_id) = self.label_to_id.get("rx") else {
+            return 0;
         };
 
         let rx_parent_idx = self
@@ -210,9 +209,7 @@ impl Machine {
         };
 
         let mut visited: HashMap<ModuleId, usize> = HashMap::new();
-        if let ModuleType::Conjunction { remembered_pulses } =
-            &self.modules[rx_parent_id.0].module_type
-        {
+        if let ModuleType::Conjunction { remembered_pulses } = &self.modules[rx_parent_id.0].kind {
             for &input_id in remembered_pulses.keys() {
                 visited.insert(input_id, 0);
             }
@@ -248,7 +245,7 @@ impl Machine {
                 }
 
                 let module = &mut self.modules[signal.to.0];
-                let next_state = match &mut module.module_type {
+                let next_state = match &mut module.kind {
                     ModuleType::Broadcaster => Some(signal.state),
                     ModuleType::FlipFlop { state } => {
                         if signal.state {
@@ -302,12 +299,12 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 32000000);
+        assert_eq!(part1(TEST_INPUT_1), 32_000_000);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 929810733);
+        assert_eq!(part1(TEST_INPUT_2), 929_810_733);
     }
 
     #[test]
@@ -317,6 +314,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 231657829136023);
+        assert_eq!(part2(TEST_INPUT_2), 231_657_829_136_023);
     }
 }

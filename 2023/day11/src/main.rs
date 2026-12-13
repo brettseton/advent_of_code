@@ -106,16 +106,16 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 9742154);
+        assert_eq!(part1(TEST_INPUT_2), 9_742_154);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 82000210);
+        assert_eq!(part2(TEST_INPUT_1), 82_000_210);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 411142919886);
+        assert_eq!(part2(TEST_INPUT_2), 411_142_919_886);
     }
 }

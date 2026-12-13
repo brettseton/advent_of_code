@@ -9,7 +9,7 @@ struct PartRange<'a> {
     start_label: &'a str,
 }
 
-impl<'a> PartRange<'a> {
+impl PartRange<'_> {
     fn full() -> Self {
         Self {
             ranges: [(1, 4000); 4],
@@ -271,16 +271,16 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 480738);
+        assert_eq!(part1(TEST_INPUT_2), 480_738);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 167409079868000);
+        assert_eq!(part2(TEST_INPUT_1), 167_409_079_868_000);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 131550418841958);
+        assert_eq!(part2(TEST_INPUT_2), 131_550_418_841_958);
     }
 }

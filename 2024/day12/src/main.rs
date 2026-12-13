@@ -18,7 +18,7 @@ impl Direction {
     ];
 
     fn step(self, stride: usize) -> isize {
-        let stride = stride as isize;
+        let stride = stride.cast_signed();
         match self {
             Direction::Up => -stride,
             Direction::Down => stride,
@@ -30,7 +30,7 @@ impl Direction {
     fn along_side(self, stride: usize) -> isize {
         match self {
             Direction::Up | Direction::Down => -1,
-            Direction::Left | Direction::Right => -(stride as isize),
+            Direction::Left | Direction::Right => -(stride.cast_signed()),
         }
     }
 }
@@ -100,7 +100,7 @@ impl Garden {
                 continue;
             }
             if labels[index] == 0 {
-                let label = stats.len() as u32;
+                let label = u32::try_from(stats.len()).expect("region count fits in u32");
                 stats.push(RegionStats::default());
                 self.flood(index, label, &mut labels, &mut stack);
             }
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 1573474);
+        assert_eq!(part1(TEST_INPUT_2), 1_573_474);
     }
 
     #[test]
@@ -164,6 +164,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 966476);
+        assert_eq!(part2(TEST_INPUT_2), 966_476);
     }
 }

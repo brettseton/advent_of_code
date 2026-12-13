@@ -54,7 +54,8 @@ impl PipeMap {
     }
 
     fn get_loop_length(&self) -> usize {
-        *self.get_loop().iter().max().expect("needs an element") as usize
+        usize::try_from(*self.get_loop().iter().max().expect("needs an element"))
+            .expect("distances are non-negative")
     }
 
     fn get_loop_area(&self) -> i32 {
@@ -78,7 +79,9 @@ impl PipeMap {
             }
 
             // Shoelace formula https://en.wikipedia.org/wiki/Shoelace_formula
-            area += (point.1.y as i32 + point.0.y as i32) * (point.1.x as i32 - point.0.x as i32);
+            let (previous_x, previous_y) = point.1.signed();
+            let (current_x, current_y) = point.0.signed();
+            area += (previous_y + current_y) * (previous_x - current_x);
 
             visited_map[self.get_1d_from_point(&point.0)] =
                 visited_map[self.get_1d_from_point(&point.1)] + 1;
@@ -189,6 +192,15 @@ impl PipeMap {
 struct Point {
     x: usize,
     y: usize,
+}
+
+impl Point {
+    fn signed(&self) -> (i32, i32) {
+        (
+            i32::try_from(self.x).expect("coordinate fits in i32"),
+            i32::try_from(self.y).expect("coordinate fits in i32"),
+        )
+    }
 }
 
 #[derive(PartialEq)]

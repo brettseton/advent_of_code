@@ -66,6 +66,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 202346);
+        assert_eq!(part2(TEST_INPUT_2), 202_346);
     }
 }

@@ -9,11 +9,28 @@ struct Race {
 }
 
 impl Race {
-    fn win_count(&self) -> usize {
-        let b = self.time as f32;
-        let c = self.distance as f32;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "puzzle times and distances are far below 2^52, so the f64 is exact"
+    )]
+    fn to_float(value: usize) -> f64 {
+        value as f64
+    }
 
-        let mut l = ((b - f32::sqrt(b * b - 4.0 * c)) / 2.0).ceil() as usize;
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "callers pass a ceil()ed root of a winning-time quadratic: finite, non-negative and below time"
+    )]
+    fn to_index(root: f64) -> usize {
+        root as usize
+    }
+
+    fn win_count(&self) -> usize {
+        let b = Self::to_float(self.time);
+        let c = Self::to_float(self.distance);
+
+        let mut l = Self::to_index(((b - f64::sqrt(b * b - 4.0 * c)) / 2.0).ceil());
 
         if (self.time - l) * l <= self.distance {
             l += 1;
@@ -106,7 +123,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 861300);
+        assert_eq!(part1(TEST_INPUT_2), 861_300);
     }
 
     #[test]
@@ -116,6 +133,6 @@ mod tests {
 
     #[test]
     fn test4_part2() {
-        assert_eq!(part2(TEST_INPUT_4), 28101347);
+        assert_eq!(part2(TEST_INPUT_4), 28_101_347);
     }
 }

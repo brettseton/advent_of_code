@@ -43,10 +43,7 @@ impl Device {
                 continue;
             }
 
-            if !parsing_gates {
-                let (wire, value) = line.split_once(": ").expect("Invalid initial value format");
-                initial_values.insert(wire.to_string(), value.parse::<u8>().unwrap() == 1);
-            } else {
+            if parsing_gates {
                 let (gate_def, output) = line.split_once(" -> ").expect("Invalid gate format");
                 let parts: Vec<&str> = gate_def.split_whitespace().collect();
 
@@ -71,6 +68,9 @@ impl Device {
                     };
                     gates.push(gate);
                 }
+            } else {
+                let (wire, value) = line.split_once(": ").expect("Invalid initial value format");
+                initial_values.insert(wire.to_string(), value.parse::<u8>().unwrap() == 1);
             }
         }
 
@@ -111,7 +111,7 @@ impl Device {
         let mut result = 0;
         let mut bit = 0;
 
-        while let Some(&value) = values.get(&format!("z{:02}", bit)) {
+        while let Some(&value) = values.get(&format!("z{bit:02}")) {
             if value {
                 result |= 1 << bit;
             }
@@ -139,8 +139,7 @@ impl Device {
                 }
             })
             .max_by_key(|(num, _)| *num)
-            .map(|(_, wire)| wire)
-            .unwrap_or_else(|| "z00".to_string())
+            .map_or_else(|| "z00".to_string(), |(_, wire)| wire)
     }
 
     fn faulty_gates(&self) -> Vec<String> {
@@ -226,7 +225,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 69201640933606);
+        assert_eq!(part1(TEST_INPUT_2), 69_201_640_933_606);
     }
 
     #[test]

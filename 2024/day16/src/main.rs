@@ -209,11 +209,11 @@ impl Maze {
 }
 
 fn part1(input: &str) -> i32 {
-    Maze::parse(input).best_cost() as i32
+    Maze::parse(input).best_cost().cast_signed()
 }
 
 fn part2(input: &str) -> i32 {
-    Maze::parse(input).optimal_tile_count() as i32
+    i32::try_from(Maze::parse(input).optimal_tile_count()).expect("tile count fits in i32")
 }
 
 fn main() {
@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn test3_part1() {
-        assert_eq!(part1(TEST_INPUT_3), 143580);
+        assert_eq!(part1(TEST_INPUT_3), 143_580);
     }
 
     #[test]

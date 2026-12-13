@@ -17,8 +17,8 @@ impl<'a> CalibrationDocument<'a> {
         self.lines
             .iter()
             .map(|line| {
-                let first = line.chars().find(|ch| ch.is_ascii_digit());
-                let last = line.chars().rev().find(|ch| ch.is_ascii_digit());
+                let first = line.chars().find(char::is_ascii_digit);
+                let last = line.chars().rev().find(char::is_ascii_digit);
                 let value = |c: Option<char>| c.map_or(0, |c| c.to_digit(10).unwrap());
                 value(first) * 10 + value(last)
             })

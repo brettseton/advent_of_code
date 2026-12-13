@@ -13,7 +13,10 @@ impl Grid {
             .lines()
             .map(|line| {
                 line.chars()
-                    .filter_map(|c| c.to_digit(10).map(|d| d as u8))
+                    .filter_map(|c| {
+                        c.to_digit(10)
+                            .map(|d| u8::try_from(d).expect("a decimal digit fits in u8"))
+                    })
                     .collect()
             })
             .collect();
@@ -26,24 +29,23 @@ impl Grid {
         self.trees[r][c]
     }
 
+    fn step(&self, (r, c): (usize, usize), (dr, dc): (isize, isize)) -> Option<(usize, usize)> {
+        let r = r.checked_add_signed(dr)?;
+        let c = c.checked_add_signed(dc)?;
+        (r < self.rows && c < self.cols).then_some((r, c))
+    }
+
     fn is_visible(&self, r: usize, c: usize) -> bool {
         let h = self.height_at(r, c);
         let directions: [(isize, isize); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
 
         directions.iter().any(|&(dr, dc)| {
-            let mut curr_r = r as isize + dr;
-            let mut curr_c = c as isize + dc;
-
-            while curr_r >= 0
-                && curr_r < self.rows as isize
-                && curr_c >= 0
-                && curr_c < self.cols as isize
-            {
-                if self.height_at(curr_r as usize, curr_c as usize) >= h {
+            let mut pos = self.step((r, c), (dr, dc));
+            while let Some((curr_r, curr_c)) = pos {
+                if self.height_at(curr_r, curr_c) >= h {
                     return false;
                 }
-                curr_r += dr;
-                curr_c += dc;
+                pos = self.step((curr_r, curr_c), (dr, dc));
             }
             true
         })
@@ -57,20 +59,13 @@ impl Grid {
             .iter()
             .map(|&(dr, dc)| {
                 let mut count = 0;
-                let mut curr_r = r as isize + dr;
-                let mut curr_c = c as isize + dc;
-
-                while curr_r >= 0
-                    && curr_r < self.rows as isize
-                    && curr_c >= 0
-                    && curr_c < self.cols as isize
-                {
+                let mut pos = self.step((r, c), (dr, dc));
+                while let Some((curr_r, curr_c)) = pos {
                     count += 1;
-                    if self.height_at(curr_r as usize, curr_c as usize) >= h {
+                    if self.height_at(curr_r, curr_c) >= h {
                         break;
                     }
-                    curr_r += dr;
-                    curr_c += dc;
+                    pos = self.step((curr_r, curr_c), (dr, dc));
                 }
                 count
             })
@@ -140,6 +135,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 574080);
+        assert_eq!(part2(TEST_INPUT_2), 574_080);
     }
 }

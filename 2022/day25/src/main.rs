@@ -17,7 +17,7 @@ impl Snafu {
                     '0' => 0,
                     '-' => -1,
                     '=' => -2,
-                    _ => panic!("Invalid SNAFU digit '{}' in input '{}'", c, snafu),
+                    _ => panic!("Invalid SNAFU digit '{c}' in input '{snafu}'"),
                 }
         })
     }

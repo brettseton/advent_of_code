@@ -428,11 +428,11 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 19472200);
+        assert_eq!(part1(TEST_INPUT_1), 19_472_200);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 885753094264864);
+        assert_eq!(part1(TEST_INPUT_2), 885_753_094_264_864);
     }
 }

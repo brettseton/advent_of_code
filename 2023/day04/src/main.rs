@@ -29,7 +29,7 @@ impl ScratchCard {
 
         let points = match overlap_count {
             0 => 0,
-            len => 2_usize.pow((len - 1) as u32),
+            len => 2_usize.pow(u32::try_from(len - 1).expect("overlap count is small")),
         };
 
         Self {
@@ -102,6 +102,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 5923918);
+        assert_eq!(part2(TEST_INPUT_2), 5_923_918);
     }
 }

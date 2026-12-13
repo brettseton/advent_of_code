@@ -38,7 +38,7 @@ impl Button {
                 } else {
                     Self::Append {
                         digits: number(label),
-                        scale: 10u64.pow(label.len() as u32),
+                        scale: 10u64.pow(u32::try_from(label.len()).expect("labels are short")),
                     }
                 }
             }
@@ -106,20 +106,24 @@ impl Calculator {
         seen
     }
 
+    fn slot(display: u64) -> usize {
+        usize::try_from(display).expect("displays are bounded by the table size")
+    }
+
     fn reachable_up_to(&self, max_display: u64) -> Vec<u64> {
-        let mut seen = vec![false; max_display as usize + 1];
+        let mut seen = vec![false; Self::slot(max_display) + 1];
         seen[0] = true;
         let mut pending = vec![0];
         while let Some(display) = pending.pop() {
             for button in &self.0 {
                 let next = button.press(display);
-                if next <= max_display && !std::mem::replace(&mut seen[next as usize], true) {
+                if next <= max_display && !std::mem::replace(&mut seen[Self::slot(next)], true) {
                     pending.push(next);
                 }
             }
         }
         (0..=max_display)
-            .filter(|&display| seen[display as usize])
+            .filter(|&display| seen[Self::slot(display)])
             .collect()
     }
 }
@@ -162,11 +166,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 35332647);
+        assert_eq!(part2(TEST_INPUT_1), 35_332_647);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 42533537);
+        assert_eq!(part2(TEST_INPUT_2), 42_533_537);
     }
 }

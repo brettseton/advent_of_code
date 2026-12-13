@@ -10,6 +10,7 @@ pub struct DigitSequence<'a> {
 }
 
 impl<'a> DigitSequence<'a> {
+    #[must_use]
     pub fn new(s: &'a str) -> Option<Self> {
         if s.bytes().all(|b| b.is_ascii_digit()) {
             Some(Self {
@@ -20,6 +21,7 @@ impl<'a> DigitSequence<'a> {
         }
     }
 
+    #[must_use]
     pub fn find_largest_subsequence(&self, k: usize) -> Option<u64> {
         let n = self.digits.len();
         if n < k {
@@ -49,11 +51,12 @@ impl<'a> DigitSequence<'a> {
 
         let result = stack
             .iter()
-            .fold(0u64, |acc, &d| acc * 10 + ((d - b'0') as u64));
+            .fold(0u64, |acc, &d| acc * 10 + u64::from(d - b'0'));
         Some(result)
     }
 }
 
+#[must_use]
 pub fn part1(input: &str) -> u64 {
     input
         .lines()
@@ -64,6 +67,7 @@ pub fn part1(input: &str) -> u64 {
         .sum()
 }
 
+#[must_use]
 pub fn part2(input: &str) -> u64 {
     input
         .lines()
@@ -98,11 +102,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 3121910778619);
+        assert_eq!(part2(TEST_INPUT_1), 3_121_910_778_619);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 170520923035051);
+        assert_eq!(part2(TEST_INPUT_2), 170_520_923_035_051);
     }
 }

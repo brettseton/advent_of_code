@@ -26,7 +26,10 @@ enum Keys {
     Empty,
 }
 
-use Keys::*;
+use Keys::{
+    Empty, Key0, Key1, Key2, Key3, Key4, Key5, Key6, Key7, Key8, Key9, KeyA, KeyDown, KeyLeft,
+    KeyRight, KeyUp,
+};
 
 impl Keys {
     fn from_char(c: char) -> Self {
@@ -233,7 +236,8 @@ impl ComplexityCalculator {
             previous_key = key;
         }
 
-        total_len as i64 * code.value as i64
+        i64::try_from(total_len).expect("value fits in i64")
+            * i64::try_from(code.value).expect("value fits in i64")
     }
 
     fn compute_cost(
@@ -335,21 +339,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 126384);
+        assert_eq!(part1(TEST_INPUT_1), 126_384);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 174124);
+        assert_eq!(part1(TEST_INPUT_2), 174_124);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 154115708116294);
+        assert_eq!(part2(TEST_INPUT_1), 154_115_708_116_294);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 216668579770346);
+        assert_eq!(part2(TEST_INPUT_2), 216_668_579_770_346);
     }
 }

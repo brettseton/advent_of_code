@@ -18,14 +18,13 @@ impl Mixer {
             .filter(|l| !l.is_empty())
             .map(|l| l.trim().parse::<i64>().unwrap() * key)
             .collect();
-        assert!(values.len() <= usize::from(u16::MAX));
-        let order: Vec<u16> = (0..values.len() as u16).collect();
+        let order: Vec<u16> = (0..u16::try_from(values.len()).expect("ids fit in u16")).collect();
         let mut mixer = Mixer {
             block_of: vec![0; values.len()],
             values,
             blocks: Vec::new(),
         };
-        mixer.rebuild(order);
+        mixer.rebuild(&order);
         mixer
     }
 
@@ -33,18 +32,19 @@ impl Mixer {
         self.blocks.iter().flatten().copied().collect()
     }
 
-    fn rebuild(&mut self, order: Vec<u16>) {
+    fn rebuild(&mut self, order: &[u16]) {
         self.blocks.clear();
         for (block, chunk) in order.chunks(Self::BLOCK).enumerate() {
             for &id in chunk {
-                self.block_of[usize::from(id)] = block as u16;
+                self.block_of[usize::from(id)] =
+                    u16::try_from(block).expect("block index fits in u16");
             }
             self.blocks.push(chunk.to_vec());
         }
     }
 
     fn mix(&mut self) {
-        let modulus = self.values.len() as i64 - 1;
+        let modulus = i64::try_from(self.values.len()).expect("length fits in i64") - 1;
         for id in 0..self.values.len() {
             let block = usize::from(self.block_of[id]);
             let within = self.blocks[block]
@@ -54,7 +54,9 @@ impl Mixer {
             let before: usize = self.blocks[..block].iter().map(Vec::len).sum();
             self.blocks[block].remove(within);
 
-            let to = (before as i64 + within as i64 + self.values[id]).rem_euclid(modulus) as usize;
+            let offset = i64::try_from(before + within).expect("position fits in i64");
+            let to = usize::try_from((offset + self.values[id]).rem_euclid(modulus))
+                .expect("rem_euclid with a positive modulus is non-negative");
             let mut start = 0;
             let mut target = self.blocks.len() - 1;
             for (index, blk) in self.blocks.iter().enumerate() {
@@ -64,12 +66,12 @@ impl Mixer {
                 }
                 start += blk.len();
             }
-            self.blocks[target].insert(to - start, id as u16);
-            self.block_of[id] = target as u16;
+            self.blocks[target].insert(to - start, u16::try_from(id).expect("id fits in u16"));
+            self.block_of[id] = u16::try_from(target).expect("block index fits in u16");
 
             if id % Self::BLOCK == Self::BLOCK - 1 {
                 let order = self.flatten();
-                self.rebuild(order);
+                self.rebuild(&order);
             }
         }
     }
@@ -128,11 +130,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 1623178306);
+        assert_eq!(part2(TEST_INPUT_1), 1_623_178_306);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 2488332343098);
+        assert_eq!(part2(TEST_INPUT_2), 2_488_332_343_098);
     }
 }

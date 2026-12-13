@@ -25,17 +25,17 @@ struct Grid {
 impl Grid {
     fn parse(input: &str) -> Self {
         let cells: Vec<Vec<char>> = input.lines().map(|line| line.chars().collect()).collect();
-        let height = cells.len() as i32;
-        let width = cells[0].len() as i32;
+        let height = i32::try_from(cells.len()).expect("value fits in i32");
+        let width = i32::try_from(cells[0].len()).expect("value fits in i32");
         let mut antennas: HashMap<char, Vec<Point>> = HashMap::new();
 
         for (y, row) in cells.iter().enumerate() {
             for (x, &ch) in row.iter().enumerate() {
                 if ch != '.' {
-                    antennas
-                        .entry(ch)
-                        .or_default()
-                        .push(Point::new(x as i32, y as i32));
+                    antennas.entry(ch).or_default().push(Point::new(
+                        i32::try_from(x).expect("value fits in i32"),
+                        i32::try_from(y).expect("value fits in i32"),
+                    ));
                 }
             }
         }

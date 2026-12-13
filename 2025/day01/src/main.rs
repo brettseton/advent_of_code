@@ -65,7 +65,7 @@ impl Safe {
         let mut crossings = 0;
         for instruction in &self.0 {
             let target = Self::target(position, instruction);
-            crossings += match instruction.direction {
+            let crossed = match instruction.direction {
                 Direction::Left => {
                     (position - 1).div_euclid(DIAL_CIRCUMFERENCE)
                         - (target - 1).div_euclid(DIAL_CIRCUMFERENCE)
@@ -73,7 +73,8 @@ impl Safe {
                 Direction::Right => {
                     target.div_euclid(DIAL_CIRCUMFERENCE) - position.div_euclid(DIAL_CIRCUMFERENCE)
                 }
-            } as i32;
+            };
+            crossings += i32::try_from(crossed).expect("crossings per instruction fit in i32");
             position = target.rem_euclid(DIAL_CIRCUMFERENCE);
         }
         crossings

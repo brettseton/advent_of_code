@@ -61,7 +61,7 @@ impl Racetrack {
             .filter(|&&c| c != b'#')
             .count();
         assert_eq!(path.len(), open_cells, "the track is a single corridor");
-        assert!(path.len() < i16::MAX as usize);
+        assert!(i16::try_from(path.len()).is_ok());
         Self {
             width: rows[0].len(),
             height: rows.len(),
@@ -73,20 +73,23 @@ impl Racetrack {
         let stride = self.width + distance;
         let mut steps = vec![-1i16; stride * self.height];
         for (step, p) in self.path.iter().enumerate() {
-            steps[p.y * stride + p.x] = step as i16;
+            steps[p.y * stride + p.x] = i16::try_from(step).expect("path is shorter than i16::MAX");
         }
-        let reach = distance as isize;
+        let reach = isize::try_from(distance).expect("distance fits in isize");
+        let signed_stride = isize::try_from(stride).expect("stride fits in isize");
         let forward = (1..=reach)
             .map(|dx| (0, dx))
             .chain((1..=reach).flat_map(|dy| (dy - reach..=reach - dy).map(move |dx| (dy, dx))));
         forward
             .map(|(dy, dx)| {
-                let offset = (dy * stride as isize + dx) as usize;
-                let needed = (time_limit + (dy + dx.abs()) as usize) as i16;
+                let offset =
+                    usize::try_from(dy * signed_stride + dx).expect("forward offsets are positive");
+                let detour = usize::try_from(dy + dx.abs()).expect("detour is positive");
+                let needed = i16::try_from(time_limit + detour).expect("needed fits in i16");
                 steps
                     .iter()
                     .zip(&steps[offset..])
-                    .map(|(&a, &b)| (a >= 0 && b >= 0 && (a - b).abs() >= needed) as u32)
+                    .map(|(&a, &b)| u32::from(a >= 0 && b >= 0 && (a - b).abs() >= needed))
                     .sum::<u32>() as usize
             })
             .sum()
@@ -130,6 +133,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2, 100, 20), 1027164);
+        assert_eq!(part2(TEST_INPUT_2, 100, 20), 1_027_164);
     }
 }

@@ -44,12 +44,12 @@ impl<'a> WordPass<'a> {
     }
 
     fn copy_letters(&self, mut position: u64, out: &mut [u8]) {
-        let seed_len = self.seed.len() as u64;
+        let seed_len = u64::try_from(self.seed.len()).expect("seed length fits in u64");
         let mut done = 0;
         while done < out.len() {
             let rest = &mut out[done..];
             let copied = if position < seed_len {
-                let from = position as usize;
+                let from = usize::try_from(position).expect("position is inside the seed");
                 let n = rest.len().min(self.seed.len() - from);
                 rest[..n].copy_from_slice(&self.seed[from..from + n]);
                 n
@@ -57,8 +57,13 @@ impl<'a> WordPass<'a> {
                 let past_seed = position - seed_len;
                 let step = (8 * past_seed + 1).isqrt().div_ceil(2);
                 let offset = past_seed - step * (step - 1) / 2;
-                let n = rest.len().min((step - offset) as usize);
-                self.copy_letters(2 * step - 1 - offset - n as u64, &mut rest[..n]);
+                let n = rest
+                    .len()
+                    .min(usize::try_from(step - offset).unwrap_or(usize::MAX));
+                self.copy_letters(
+                    2 * step - 1 - offset - u64::try_from(n).expect("chunk length fits in u64"),
+                    &mut rest[..n],
+                );
                 rest[..n].reverse();
                 n
             };

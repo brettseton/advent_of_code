@@ -58,50 +58,50 @@ impl HailStorm {
     }
 
     fn find_rock(h1: &Hail, h2: &Hail, h3: &Hail) -> (Point3D, f64) {
-        let (a, a_size) = h1.find_plane(h2);
-        let (b, b_size) = h1.find_plane(h3);
-        let (c, c_size) = h2.find_plane(h3);
+        let (plane_a, size_a) = h1.find_plane(h2);
+        let (plane_b, size_b) = h1.find_plane(h3);
+        let (plane_c, size_c) = h2.find_plane(h3);
 
-        let mut w = HailStorm::lin(
-            a_size,
-            &b.cross(&c),
-            b_size,
-            &c.cross(&a),
-            c_size,
-            &a.cross(&b),
+        let mut rock_velocity = HailStorm::lin(
+            size_a,
+            &plane_b.cross(&plane_c),
+            size_b,
+            &plane_c.cross(&plane_a),
+            size_c,
+            &plane_a.cross(&plane_b),
         );
-        let t = a.dot(&b.cross(&c));
+        let determinant = plane_a.dot(&plane_b.cross(&plane_c));
 
-        w = Point3D {
-            x: (w.x / t).round(),
-            y: (w.y / t).round(),
-            z: (w.z / t).round(),
+        rock_velocity = Point3D {
+            x: (rock_velocity.x / determinant).round(),
+            y: (rock_velocity.y / determinant).round(),
+            z: (rock_velocity.z / determinant).round(),
         };
 
-        let w1 = h1.velocity.sub(&w);
-        let w2 = h2.velocity.sub(&w);
+        let w1 = h1.velocity.sub(&rock_velocity);
+        let w2 = h2.velocity.sub(&rock_velocity);
         let ww = w1.cross(&w2);
 
-        let e = ww.dot(&h2.position.cross(&w2));
-        let f = ww.dot(&h1.position.cross(&w1));
-        let g = h1.position.dot(&ww);
-        let s = ww.dot(&ww);
+        let weight_e = ww.dot(&h2.position.cross(&w2));
+        let weight_f = ww.dot(&h1.position.cross(&w1));
+        let weight_g = h1.position.dot(&ww);
+        let norm = ww.dot(&ww);
 
-        let rock = HailStorm::lin(e, &w1, -f, &w2, g, &ww);
-        (rock, s)
+        let rock = HailStorm::lin(weight_e, &w1, -weight_f, &w2, weight_g, &ww);
+        (rock, norm)
     }
 
     fn lin(
-        a_scale: f64,
-        a: &Point3D,
-        b_scale: f64,
-        b: &Point3D,
-        c_scale: f64,
-        c: &Point3D,
+        first_scale: f64,
+        first: &Point3D,
+        second_scale: f64,
+        second: &Point3D,
+        third_scale: f64,
+        third: &Point3D,
     ) -> Point3D {
-        let x = a_scale * a.x + b_scale * b.x + c_scale * c.x;
-        let y = a_scale * a.y + b_scale * b.y + c_scale * c.y;
-        let z = a_scale * a.z + b_scale * b.z + c_scale * c.z;
+        let x = first_scale * first.x + second_scale * second.x + third_scale * third.x;
+        let y = first_scale * first.y + second_scale * second.y + third_scale * third.y;
+        let z = first_scale * first.z + second_scale * second.z + third_scale * third.z;
         Point3D { x, y, z }
     }
 }
@@ -216,7 +216,7 @@ fn main() {
     println!("Part 1 test 1: {}", part1(TEST_INPUT_1, 7.0, 27.0));
     println!(
         "Part 1 test 2: {}",
-        part1(TEST_INPUT_2, 200000000000000.0, 400000000000000.0)
+        part1(TEST_INPUT_2, 200_000_000_000_000.0, 400_000_000_000_000.0)
     );
 
     println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
@@ -235,7 +235,7 @@ mod tests {
     #[test]
     fn test2_part1() {
         assert_eq!(
-            part1(TEST_INPUT_2, 200000000000000.0, 400000000000000.0),
+            part1(TEST_INPUT_2, 200_000_000_000_000.0, 400_000_000_000_000.0),
             27732
         );
     }
@@ -247,6 +247,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 641619849766168.0);
+        assert_eq!(part2(TEST_INPUT_2), 641_619_849_766_168.0);
     }
 }

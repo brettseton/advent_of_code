@@ -8,7 +8,7 @@ enum Operation {
 }
 
 impl Operation {
-    fn apply(&self, numbers: impl Iterator<Item = i64>) -> i64 {
+    fn apply(self, numbers: impl Iterator<Item = i64>) -> i64 {
         match self {
             Operation::Add => numbers.sum(),
             Operation::Multiply => numbers.product(),
@@ -98,7 +98,7 @@ impl<'a> Worksheet<'a> {
         Self { rows, problems }
     }
 
-    fn solve<P: NumberParser>(&self, parser: P) -> i64 {
+    fn solve<P: NumberParser>(&self, parser: &P) -> i64 {
         self.problems
             .iter()
             .map(|p| {
@@ -109,11 +109,11 @@ impl<'a> Worksheet<'a> {
 }
 
 fn part1(input: &str) -> i64 {
-    Worksheet::parse(input).solve(RowParser)
+    Worksheet::parse(input).solve(&RowParser)
 }
 
 fn part2(input: &str) -> i64 {
-    Worksheet::parse(input).solve(ColumnParser)
+    Worksheet::parse(input).solve(&ColumnParser)
 }
 
 fn main() {
@@ -130,21 +130,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 4277556);
+        assert_eq!(part1(TEST_INPUT_1), 4_277_556);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 7229350537438);
+        assert_eq!(part1(TEST_INPUT_2), 7_229_350_537_438);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 3263827);
+        assert_eq!(part2(TEST_INPUT_1), 3_263_827);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 11479269003550);
+        assert_eq!(part2(TEST_INPUT_2), 11_479_269_003_550);
     }
 }

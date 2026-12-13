@@ -49,18 +49,18 @@ impl FromStr for Point {
         let mut next_part = || {
             parts
                 .next()
-                .ok_or_else(|| format!("Invalid point format: {}", s))
+                .ok_or_else(|| format!("Invalid point format: {s}"))
         };
 
         let x = next_part()?
             .parse()
-            .map_err(|e| format!("Invalid x: {}", e))?;
+            .map_err(|e| format!("Invalid x: {e}"))?;
         let y = next_part()?
             .parse()
-            .map_err(|e| format!("Invalid y: {}", e))?;
+            .map_err(|e| format!("Invalid y: {e}"))?;
         let z = next_part()?
             .parse()
-            .map_err(|e| format!("Invalid z: {}", e))?;
+            .map_err(|e| format!("Invalid z: {e}"))?;
 
         Ok(Point::new(x, y, z))
     }
@@ -109,9 +109,8 @@ impl<N: Neighborhood> Droplet<N> {
     }
 
     fn exterior_surface_area(&self) -> usize {
-        let bounds = match self.get_flood_bounds() {
-            Some(b) => b,
-            None => return 0,
+        let Some(bounds) = self.get_flood_bounds() else {
+            return 0;
         };
 
         let mut outside = HashSet::new();
@@ -164,15 +163,13 @@ impl<N: Neighborhood> Droplet<N> {
 fn part1(input: &str) -> usize {
     input
         .parse::<Droplet<Orthogonal>>()
-        .map(|d| d.total_surface_area())
-        .unwrap_or(0)
+        .map_or(0, |d| d.total_surface_area())
 }
 
 fn part2(input: &str) -> usize {
     input
         .parse::<Droplet<Orthogonal>>()
-        .map(|d| d.exterior_surface_area())
-        .unwrap_or(0)
+        .map_or(0, |d| d.exterior_surface_area())
 }
 
 fn main() {

@@ -92,7 +92,7 @@ impl Grid {
             table[index] = if self.cells[ahead] == Cell::Open {
                 table[ahead]
             } else {
-                ahead as u32
+                u32::try_from(ahead).expect("cell index fits in u32")
             };
         };
         match direction {

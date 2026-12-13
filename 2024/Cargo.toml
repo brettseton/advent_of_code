@@ -3,6 +3,7 @@ members = ["day*"]
 resolver = "3"
 
 [workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
 needless_return = "allow"
 redundant_field_names = "allow"
 upper_case_acronyms = "allow"

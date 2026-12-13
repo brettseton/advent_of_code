@@ -4,9 +4,9 @@ const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 struct WireDiagram {
-    arc_heads: Vec<usize>,
-    arc_starts: Vec<usize>,
-    arc_order: Vec<usize>,
+    heads: Vec<usize>,
+    starts: Vec<usize>,
+    order: Vec<usize>,
 }
 
 struct Flow<'a> {
@@ -71,18 +71,18 @@ impl WireDiagram {
             cursor[tail] += 1;
         }
         Self {
-            arc_heads,
-            arc_starts,
-            arc_order,
+            heads: arc_heads,
+            starts: arc_starts,
+            order: arc_order,
         }
     }
 
     fn vertex_count(&self) -> usize {
-        self.arc_starts.len() - 1
+        self.starts.len() - 1
     }
 
     fn arcs_from(&self, vertex: usize) -> &[usize] {
-        &self.arc_order[self.arc_starts[vertex]..self.arc_starts[vertex + 1]]
+        &self.order[self.starts[vertex]..self.starts[vertex + 1]]
     }
 
     fn get_sum(&self) -> usize {
@@ -103,7 +103,7 @@ impl<'a> Flow<'a> {
         let n = diagram.vertex_count();
         Self {
             diagram,
-            capacity: vec![1; diagram.arc_heads.len()],
+            capacity: vec![1; diagram.heads.len()],
             parent_arc: vec![WireDiagram::UNSET; n],
             queue: VecDeque::with_capacity(n),
         }
@@ -117,7 +117,7 @@ impl<'a> Flow<'a> {
         self.parent_arc[source] = source;
         while let Some(u) = self.queue.pop_front() {
             for &arc in self.diagram.arcs_from(u) {
-                let v = self.diagram.arc_heads[arc];
+                let v = self.diagram.heads[arc];
                 if self.capacity[arc] > 0 && self.parent_arc[v] == WireDiagram::UNSET {
                     self.parent_arc[v] = arc;
                     seen += 1;
@@ -148,7 +148,7 @@ impl<'a> Flow<'a> {
                 let arc = self.parent_arc[v];
                 self.capacity[arc] -= 1;
                 self.capacity[arc ^ 1] += 1;
-                v = self.diagram.arc_heads[arc ^ 1];
+                v = self.diagram.heads[arc ^ 1];
             }
         }
     }
@@ -174,6 +174,6 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 562912);
+        assert_eq!(part1(TEST_INPUT_2), 562_912);
     }
 }

@@ -195,7 +195,8 @@ impl RegionValidator {
 }
 
 fn part1(input: &str) -> i32 {
-    PuzzleParser::parse(input).count_fitting_regions() as i32
+    i32::try_from(PuzzleParser::parse(input).count_fitting_regions())
+        .expect("fitting region count fits in i32")
 }
 
 fn main() {

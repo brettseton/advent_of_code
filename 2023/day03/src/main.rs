@@ -24,7 +24,7 @@ impl Schematic {
             padded[start..start + width].copy_from_slice(line.as_bytes());
         }
 
-        let mut stars = vec![Star::default(); padded.len()];
+        let mut gears = vec![Star::default(); padded.len()];
         let mut part_sum = 0;
         for y in 1..=height {
             let mut x = 1;
@@ -42,12 +42,12 @@ impl Schematic {
                     .iter()
                     .fold(0u32, |value, digit| value * 10 + u32::from(digit - b'0'));
                 part_sum +=
-                    Self::claim_neighbors(&padded, &mut stars, stride, start, length, value);
+                    Self::claim_neighbors(&padded, &mut gears, stride, start, length, value);
                 x += length;
             }
         }
 
-        let gear_ratio_sum = stars
+        let gear_ratio_sum = gears
             .iter()
             .filter(|star| star.numbers > 1)
             .map(|star| star.product)
@@ -68,7 +68,7 @@ impl Schematic {
 
     fn claim_neighbors(
         padded: &[u8],
-        stars: &mut [Star],
+        gears: &mut [Star],
         stride: usize,
         start: usize,
         length: usize,
@@ -76,12 +76,12 @@ impl Schematic {
     ) -> u32 {
         let mut is_part = false;
         for row in [start - stride, start, start + stride] {
-            for index in row - 1..row + length + 1 {
+            for index in (row - 1)..=(row + length) {
                 match padded[index] {
                     b'.' | b'0'..=b'9' => {}
                     b'*' => {
                         is_part = true;
-                        let star = &mut stars[index];
+                        let star = &mut gears[index];
                         star.product = if star.numbers == 0 {
                             value
                         } else {
@@ -124,16 +124,16 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 521515);
+        assert_eq!(part1(TEST_INPUT_2), 521_515);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 467835);
+        assert_eq!(part2(TEST_INPUT_1), 467_835);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 69527306);
+        assert_eq!(part2(TEST_INPUT_2), 69_527_306);
     }
 }

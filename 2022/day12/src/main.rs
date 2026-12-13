@@ -11,8 +11,8 @@ struct Pos {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Direction {
-    dx: i32,
-    dy: i32,
+    dx: isize,
+    dy: isize,
 }
 
 impl Direction {
@@ -109,24 +109,14 @@ impl HeightMap {
     }
 
     fn neighbors(&self, pos: Pos) -> impl Iterator<Item = Pos> {
-        let x = pos.x as i32;
-        let y = pos.y as i32;
-
         Direction::ALL.into_iter().filter_map(move |dir| {
-            let nx = x + dir.dx;
-            let ny = y + dir.dy;
-            if nx >= 0 && nx < self.cols as i32 && ny >= 0 && ny < self.rows as i32 {
-                Some(Pos {
-                    x: nx as usize,
-                    y: ny as usize,
-                })
-            } else {
-                None
-            }
+            let x = pos.x.checked_add_signed(dir.dx)?;
+            let y = pos.y.checked_add_signed(dir.dy)?;
+            (x < self.cols && y < self.rows).then_some(Pos { x, y })
         })
     }
 
-    fn shortest_path<G, M>(&self, start_pos: Pos, goal: G, constraint: M) -> Option<usize>
+    fn shortest_path<G, M>(&self, start_pos: Pos, goal: &G, constraint: &M) -> Option<usize>
     where
         G: SearchGoal,
         M: MoveConstraint,
@@ -159,12 +149,12 @@ impl HeightMap {
     }
 
     fn shortest_from_start(&self) -> usize {
-        self.shortest_path(self.start, ReachTargetPos(self.end), ForwardMove)
+        self.shortest_path(self.start, &ReachTargetPos(self.end), &ForwardMove)
             .unwrap_or(0)
     }
 
     fn shortest_from_any_lowest(&self) -> usize {
-        self.shortest_path(self.end, ReachElevation(0), BackwardMove)
+        self.shortest_path(self.end, &ReachElevation(0), &BackwardMove)
             .unwrap_or(0)
     }
 }

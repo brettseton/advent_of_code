@@ -16,11 +16,11 @@ impl ValveMask {
         Self(0)
     }
 
-    fn set(&self, id: ValveId) -> Self {
+    fn set(self, id: ValveId) -> Self {
         Self(self.0 | (1 << id.0))
     }
 
-    fn is_set(&self, id: ValveId) -> bool {
+    fn is_set(self, id: ValveId) -> bool {
         (self.0 & (1 << id.0)) != 0
     }
 
@@ -33,11 +33,11 @@ impl ValveMask {
         Some(id)
     }
 
-    fn as_usize(&self) -> usize {
+    fn as_usize(self) -> usize {
         self.0 as usize
     }
 
-    fn complement(&self, max_mask: u32) -> Self {
+    fn complement(self, max_mask: u32) -> Self {
         Self((!self.0) & max_mask)
     }
 }
@@ -121,7 +121,7 @@ impl<'a> NetworkBuilder<'a> {
             .iter()
             .map(|valve| {
                 let distances =
-                    self.map_distances(valve.name, &flow_valves, &name_to_idx, &dist_matrix, n);
+                    Self::map_distances(valve.name, &flow_valves, &name_to_idx, &dist_matrix, n);
                 ValveNode {
                     flow_rate: valve.flow_rate,
                     distances,
@@ -129,7 +129,8 @@ impl<'a> NetworkBuilder<'a> {
             })
             .collect();
 
-        let start_distances = self.map_distances("AA", &flow_valves, &name_to_idx, &dist_matrix, n);
+        let start_distances =
+            Self::map_distances("AA", &flow_valves, &name_to_idx, &dist_matrix, n);
 
         let mut final_nodes = nodes;
         final_nodes.push(ValveNode {
@@ -181,7 +182,6 @@ impl<'a> NetworkBuilder<'a> {
     }
 
     fn map_distances(
-        &self,
         source: &str,
         targets: &[&RawValveInfo],
         name_to_idx: &HashMap<&str, usize>,
@@ -210,11 +210,11 @@ impl ValveNetwork {
     }
 
     fn max_mask(&self) -> u32 {
-        (self.mask_count() - 1) as u32
+        u32::try_from(self.mask_count() - 1).expect("flow node count keeps masks within u32")
     }
 
     fn iter_masks(&self) -> impl Iterator<Item = ValveMask> {
-        (0..self.mask_count()).map(|m| ValveMask(m as u32))
+        (0..=self.max_mask()).map(ValveMask)
     }
 
     fn solve_for_subsets(&self, time_limit: i32) -> Vec<i32> {

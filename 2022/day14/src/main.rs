@@ -105,15 +105,12 @@ impl Cave {
                 None
             };
 
-            match next_x {
-                Some(x) => {
-                    self.path.push(Point::new(x, next_y));
-                }
-                None => {
-                    let settled = self.path.pop().unwrap();
-                    self.occupied.insert(settled);
-                    return Some(settled);
-                }
+            if let Some(x) = next_x {
+                self.path.push(Point::new(x, next_y));
+            } else {
+                let settled = self.path.pop().unwrap();
+                self.occupied.insert(settled);
+                return Some(settled);
             }
         }
         None

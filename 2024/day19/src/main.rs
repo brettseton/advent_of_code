@@ -43,7 +43,8 @@ impl<'a> Towels<'a> {
             if self.children[node][color] == NO_NODE {
                 self.children.push([NO_NODE; COLORS]);
                 self.terminal.push(false);
-                self.children[node][color] = (self.children.len() - 1) as u32;
+                self.children[node][color] =
+                    u32::try_from(self.children.len() - 1).expect("node count fits in u32");
             }
             node = self.children[node][color] as usize;
         }
@@ -76,10 +77,13 @@ impl<'a> Towels<'a> {
 
     fn possible_designs(&self) -> i32 {
         let mut ways = Vec::new();
-        self.designs
-            .iter()
-            .filter(|design| self.count_ways(design, &mut ways) > 0)
-            .count() as i32
+        i32::try_from(
+            self.designs
+                .iter()
+                .filter(|design| self.count_ways(design, &mut ways) > 0)
+                .count(),
+        )
+        .expect("design count fits in i32")
     }
 
     fn total_ways(&self) -> u64 {
@@ -128,6 +132,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 604622004681855);
+        assert_eq!(part2(TEST_INPUT_2), 604_622_004_681_855);
     }
 }

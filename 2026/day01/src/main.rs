@@ -59,21 +59,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 186276);
+        assert_eq!(part1(TEST_INPUT_1), 186_276);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 125968030);
+        assert_eq!(part1(TEST_INPUT_2), 125_968_030);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 193050);
+        assert_eq!(part2(TEST_INPUT_1), 193_050);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 40129375);
+        assert_eq!(part2(TEST_INPUT_2), 40_129_375);
     }
 }

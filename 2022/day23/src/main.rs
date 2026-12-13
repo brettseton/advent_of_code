@@ -50,7 +50,7 @@ impl Solver {
         }
     }
 
-    #[inline(always)]
+    #[inline]
     fn shift_in(rows: &[u64], base: usize, word: usize) -> (u64, u64) {
         let cur = rows[base + word];
         let prev = rows[base + word - 1];
@@ -58,12 +58,12 @@ impl Solver {
         ((cur << 1) | (prev >> 63), (cur >> 1) | (next << 63))
     }
 
-    #[inline(always)]
+    #[inline]
     fn from_west(rows: &[u64], base: usize, word: usize) -> u64 {
         Self::shift_in(rows, base, word).0
     }
 
-    #[inline(always)]
+    #[inline]
     fn from_east(rows: &[u64], base: usize, word: usize) -> u64 {
         Self::shift_in(rows, base, word).1
     }
@@ -172,23 +172,23 @@ impl Solver {
         moved
     }
 
-    fn empty_tiles_after(mut self, rounds: usize) -> i32 {
+    fn empty_tiles_after(mut self, rounds: usize) -> usize {
         for round in 0..rounds {
             self.simulate_round(round);
         }
         self.empty_tiles()
     }
 
-    fn first_still_round(mut self) -> i32 {
+    fn first_still_round(mut self) -> usize {
         let mut round = 0;
         while self.simulate_round(round) {
             round += 1;
         }
-        round as i32 + 1
+        round + 1
     }
 
-    fn empty_tiles(&self) -> i32 {
-        let mut count = 0u32;
+    fn empty_tiles(&self) -> usize {
+        let mut count = 0usize;
         let mut min_bit = usize::MAX;
         let mut max_bit = 0usize;
         let mut min_row = usize::MAX;
@@ -202,21 +202,21 @@ impl Solver {
             max_row = max_row.max(y);
             for (w, &word) in row.iter().enumerate() {
                 if word != 0 {
-                    count += word.count_ones();
+                    count += word.count_ones() as usize;
                     min_bit = min_bit.min(w * 64 + word.trailing_zeros() as usize);
                     max_bit = max_bit.max(w * 64 + 63 - word.leading_zeros() as usize);
                 }
             }
         }
-        ((max_bit - min_bit + 1) * (max_row - min_row + 1)) as i32 - count as i32
+        (max_bit - min_bit + 1) * (max_row - min_row + 1) - count
     }
 }
 
-fn part1(input: &str) -> i32 {
+fn part1(input: &str) -> usize {
     Solver::parse(input).empty_tiles_after(10)
 }
 
-fn part2(input: &str) -> i32 {
+fn part2(input: &str) -> usize {
     Solver::parse(input).first_still_round()
 }
 

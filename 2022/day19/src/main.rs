@@ -68,8 +68,8 @@ impl Blueprint {
         let mut obsidian = state.resources[Resource::Obsidian as usize];
         let mut geodes = state.resources[Resource::Geode as usize];
         let mut geode_robots = state.robots[Resource::Geode as usize];
-        for obsidian_robots in
-            (state.robots[Resource::Obsidian as usize]..).take(state.time as usize)
+        for obsidian_robots in (state.robots[Resource::Obsidian as usize]..)
+            .take(usize::try_from(state.time).expect("time is non-negative"))
         {
             geodes += geode_robots;
             if obsidian >= obsidian_cost {

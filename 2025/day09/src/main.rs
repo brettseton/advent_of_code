@@ -211,14 +211,13 @@ impl FloodFiller for DefaultFloodFiller {
 
         while let Some((y, x)) = queue.pop_front() {
             for &(dy, dx) in &DIRECTIONS {
-                let ny = y as isize + dy;
-                let nx = x as isize + dx;
-                if CoordinateMapper::in_bounds(ny, nx, mapper.height, mapper.width) {
-                    let (nyu, nxu) = (ny as usize, nx as usize);
-                    if !boundary[nyu][nxu] && !outside[nyu][nxu] {
-                        outside[nyu][nxu] = true;
-                        queue.push_back((nyu, nxu));
-                    }
+                if let Some((ny, nx)) =
+                    CoordinateMapper::neighbor(y, x, (dy, dx), mapper.height, mapper.width)
+                    && !boundary[ny][nx]
+                    && !outside[ny][nx]
+                {
+                    outside[ny][nx] = true;
+                    queue.push_back((ny, nx));
                 }
             }
         }
@@ -249,7 +248,7 @@ impl BoundaryTracer for DefaultBoundaryTracer {
                 let y_end = mapper
                     .get_y_index(p1.y.max(p2.y))
                     .ok_or("invalid y coordinate")?;
-                for row in boundary[y_start..=y_end].iter_mut() {
+                for row in &mut boundary[y_start..=y_end] {
                     row[ix] = true;
                 }
             } else if p1.y == p2.y {
@@ -260,7 +259,7 @@ impl BoundaryTracer for DefaultBoundaryTracer {
                 let x_end = mapper
                     .get_x_index(p1.x.max(p2.x))
                     .ok_or("invalid x coordinate")?;
-                for cell in boundary[iy][x_start..=x_end].iter_mut() {
+                for cell in &mut boundary[iy][x_start..=x_end] {
                     *cell = true;
                 }
             } else {
@@ -335,8 +334,16 @@ impl CoordinateMapper {
         self.y_index.get(&y).copied()
     }
 
-    fn in_bounds(y: isize, x: isize, height: usize, width: usize) -> bool {
-        y >= 0 && x >= 0 && (y as usize) < height && (x as usize) < width
+    fn neighbor(
+        y: usize,
+        x: usize,
+        (dy, dx): (isize, isize),
+        height: usize,
+        width: usize,
+    ) -> Option<(usize, usize)> {
+        let ny = y.checked_add_signed(dy)?;
+        let nx = x.checked_add_signed(dx)?;
+        (ny < height && nx < width).then_some((ny, nx))
     }
 }
 
@@ -438,7 +445,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 4754955192);
+        assert_eq!(part1(TEST_INPUT_2), 4_754_955_192);
     }
 
     #[test]
@@ -448,6 +455,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 1568849600);
+        assert_eq!(part2(TEST_INPUT_2), 1_568_849_600);
     }
 }

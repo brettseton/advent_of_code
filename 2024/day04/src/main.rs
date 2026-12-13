@@ -32,8 +32,8 @@ impl<'a> WordSearch<'a> {
 
     fn check_direction(&self, row: i32, col: i32, dx: i32, dy: i32) -> bool {
         const TARGET: &[u8; 4] = b"XMAS";
-        let rows = self.grid.len() as i32;
-        let cols = self.grid[0].len() as i32;
+        let rows = i32::try_from(self.grid.len()).expect("value fits in i32");
+        let cols = i32::try_from(self.grid[0].len()).expect("value fits in i32");
 
         for i in 0..4 {
             let new_row = row + i * dy;
@@ -43,7 +43,10 @@ impl<'a> WordSearch<'a> {
                 return false;
             }
 
-            if self.grid[new_row as usize][new_col as usize] != TARGET[i as usize] {
+            if self.grid[usize::try_from(new_row).expect("value fits in usize")]
+                [usize::try_from(new_col).expect("value fits in usize")]
+                != TARGET[usize::try_from(i).expect("value fits in usize")]
+            {
                 return false;
             }
         }
@@ -51,23 +54,29 @@ impl<'a> WordSearch<'a> {
     }
 
     fn check_xmas(&self, row: i32, col: i32) -> bool {
-        let rows = self.grid.len() as i32;
-        let cols = self.grid[0].len() as i32;
+        let rows = i32::try_from(self.grid.len()).expect("value fits in i32");
+        let cols = i32::try_from(self.grid[0].len()).expect("value fits in i32");
 
         if row < 1 || row >= rows - 1 || col < 1 || col >= cols - 1 {
             return false;
         }
 
-        if self.grid[row as usize][col as usize] != b'A' {
+        if self.grid[usize::try_from(row).expect("value fits in usize")]
+            [usize::try_from(col).expect("value fits in usize")]
+            != b'A'
+        {
             return false;
         }
 
-        for pattern in X_PATTERNS.iter() {
+        for pattern in &X_PATTERNS {
             let mut valid = true;
             for &(dy, dx, expected) in pattern {
                 let new_row = row + dy;
                 let new_col = col + dx;
-                if self.grid[new_row as usize][new_col as usize] != expected {
+                if self.grid[usize::try_from(new_row).expect("value fits in usize")]
+                    [usize::try_from(new_col).expect("value fits in usize")]
+                    != expected
+                {
                     valid = false;
                     break;
                 }
@@ -85,7 +94,12 @@ impl<'a> WordSearch<'a> {
         for row in 0..self.grid.len() {
             for col in 0..self.grid[0].len() {
                 for &(dy, dx) in &DIRECTIONS {
-                    if self.check_direction(row as i32, col as i32, dx, dy) {
+                    if self.check_direction(
+                        i32::try_from(row).expect("value fits in i32"),
+                        i32::try_from(col).expect("value fits in i32"),
+                        dx,
+                        dy,
+                    ) {
                         count += 1;
                     }
                 }
@@ -99,7 +113,10 @@ impl<'a> WordSearch<'a> {
 
         for row in 1..self.grid.len() - 1 {
             for col in 1..self.grid[0].len() - 1 {
-                if self.check_xmas(row as i32, col as i32) {
+                if self.check_xmas(
+                    i32::try_from(row).expect("value fits in i32"),
+                    i32::try_from(col).expect("value fits in i32"),
+                ) {
                     count += 1;
                 }
             }

@@ -186,7 +186,7 @@ impl<'a> JoltageSearch<'a> {
             bits &= bits - 1;
         }
         for joltage in &mut remaining {
-            assert!(*joltage % 2 == 0);
+            assert_eq!(*joltage % 2, 0);
             *joltage /= 2;
         }
         Some(remaining)
@@ -233,13 +233,17 @@ impl Machine {
 
 fn part1(input: &str) -> i32 {
     Machine::parse_all(input)
-        .map(|machine| machine.fewest_light_presses() as i32)
+        .map(|machine| {
+            i32::try_from(machine.fewest_light_presses()).expect("press count fits in i32")
+        })
         .sum()
 }
 
 fn part2(input: &str) -> i32 {
     Machine::parse_all(input)
-        .map(|machine| machine.fewest_joltage_presses() as i32)
+        .map(|machine| {
+            i32::try_from(machine.fewest_joltage_presses()).expect("press count fits in i32")
+        })
         .sum()
 }
 

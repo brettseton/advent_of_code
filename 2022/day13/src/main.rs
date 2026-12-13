@@ -82,7 +82,7 @@ impl<'a> PacketPair<'a> {
 struct TwoSixDecoder;
 
 impl TwoSixDecoder {
-    fn decode(&self, packets: &[Packet]) -> usize {
+    fn decode(packets: &[Packet]) -> usize {
         let d2 = Packet::List(vec![Packet::List(vec![Packet::Int(2)])]);
         let d6 = Packet::List(vec![Packet::List(vec![Packet::Int(6)])]);
 
@@ -96,7 +96,7 @@ impl TwoSixDecoder {
 struct PairOrderValidator;
 
 impl PairOrderValidator {
-    fn sum_ordered_indices(&self, packets: &[Packet]) -> usize {
+    fn sum_ordered_indices(packets: &[Packet]) -> usize {
         packets
             .chunks(2)
             .enumerate()
@@ -124,11 +124,11 @@ impl Signal {
     }
 
     fn ordered_indices_sum(&self) -> usize {
-        PairOrderValidator.sum_ordered_indices(&self.packets)
+        PairOrderValidator::sum_ordered_indices(&self.packets)
     }
 
     fn decoder_key(&self) -> usize {
-        TwoSixDecoder.decode(&self.packets)
+        TwoSixDecoder::decode(&self.packets)
     }
 }
 

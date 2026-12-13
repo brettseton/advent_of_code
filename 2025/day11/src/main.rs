@@ -101,7 +101,8 @@ impl<'a> Network<'a> {
         let dac_fft = self.segment_paths("dac", "fft");
         let svr_dac = self.segment_paths("svr", "dac");
 
-        ((svr_dac * dac_fft * fft_out) + (svr_fft * fft_dac * dac_out)) as i64
+        i64::try_from((svr_dac * dac_fft * fft_out) + (svr_fft * fft_dac * dac_out))
+            .expect("path count fits in i64")
     }
 }
 
@@ -143,7 +144,7 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 458948453421420);
+        assert_eq!(part2(TEST_INPUT_2), 458_948_453_421_420);
     }
 
     #[test]

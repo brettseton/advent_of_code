@@ -2,7 +2,7 @@ const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 const TEST_INPUT_3: &str = include_str!("../input/test3.txt");
 
-const MASK: u32 = 0xffffff;
+const MASK: u32 = 0x00ff_ffff;
 const STEPS: u32 = 2000;
 const SEQUENCES: usize = 19 * 19 * 19 * 19;
 
@@ -126,7 +126,10 @@ impl Buyers {
 
     fn sum_after_steps(&self) -> i64 {
         let jump = Jump::power(STEPS);
-        self.0.iter().map(|&secret| jump.apply(secret) as i64).sum()
+        self.0
+            .iter()
+            .map(|&secret| i64::from(jump.apply(secret)))
+            .sum()
     }
 
     fn best_sequence_total(&self) -> i32 {
@@ -142,25 +145,27 @@ impl Buyers {
         for (batch_index, starts) in self.0.chunks(PriceBatch::LANES).enumerate() {
             let batch = PriceBatch::fill(starts);
             for lane in 0..starts.len() {
-                let buyer = (batch_index * PriceBatch::LANES + lane) as u16;
+                let buyer = u16::try_from(batch_index * PriceBatch::LANES + lane)
+                    .expect("asserted below u16::MAX");
                 let mut window = [0usize; 5];
                 for step in 0..4 {
                     window[step + 1] = batch.price(lane, step) as usize;
                 }
                 for step in 4..=STEPS as usize {
-                    let price = batch.price(lane, step) as usize;
+                    let raw_price = batch.price(lane, step);
+                    let price = usize::from(raw_price);
                     window = [window[1], window[2], window[3], window[4], price];
                     let key = PriceBatch::key(&window);
                     let cell = &mut cells[key];
                     if cell.last_buyer != buyer {
-                        cell.total += price as u16;
+                        cell.total += u16::from(raw_price);
                         cell.last_buyer = buyer;
                     }
                 }
             }
         }
 
-        cells.iter().map(|cell| cell.total).max().unwrap() as i32
+        i32::from(cells.iter().map(|cell| cell.total).max().unwrap())
     }
 }
 
@@ -187,12 +192,12 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1), 37327623);
+        assert_eq!(part1(TEST_INPUT_1), 37_327_623);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 16039090236);
+        assert_eq!(part1(TEST_INPUT_2), 16_039_090_236);
     }
 
     #[test]

@@ -19,10 +19,10 @@ impl Point {
     }
 
     fn distance_squared(&self, other: &Point) -> u64 {
-        let dx = (self.x - other.x) as i64;
-        let dy = (self.y - other.y) as i64;
-        let dz = (self.z - other.z) as i64;
-        (dx * dx + dy * dy + dz * dz) as u64
+        let dx = i64::from(self.x - other.x);
+        let dy = i64::from(self.y - other.y);
+        let dz = i64::from(self.z - other.z);
+        (dx * dx + dy * dy + dz * dz).cast_unsigned()
     }
 }
 
@@ -37,7 +37,7 @@ impl Boxes {
     fn parse(input: &str) -> Self {
         let points: Vec<Point> = input
             .lines()
-            .map(|line| line.trim())
+            .map(str::trim)
             .filter(|line| !line.is_empty())
             .map(Point::parse)
             .collect();
@@ -48,8 +48,8 @@ impl Boxes {
     fn unpack(key: u64) -> (usize, usize) {
         let mask = (1 << Self::INDEX_BITS) - 1;
         (
-            ((key >> Self::INDEX_BITS) & mask) as usize,
-            (key & mask) as usize,
+            usize::try_from((key >> Self::INDEX_BITS) & mask).expect("masked to INDEX_BITS"),
+            usize::try_from(key & mask).expect("masked to INDEX_BITS"),
         )
     }
 
@@ -86,7 +86,9 @@ impl Boxes {
             uf.union(i, j);
         }
         uf.top_n_circuits(3)
-            .map(|sizes| sizes.iter().product::<usize>() as i32)
+            .map(|sizes| {
+                i32::try_from(sizes.iter().product::<usize>()).expect("circuit product fits in i32")
+            })
             .expect("fewer than 3 circuits")
     }
 
@@ -221,6 +223,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 44543856);
+        assert_eq!(part2(TEST_INPUT_2), 44_543_856);
     }
 }

@@ -72,11 +72,11 @@ impl Range {
         Range { start, end }
     }
 
-    fn contains(&self, other: &Range) -> bool {
+    fn contains(self, other: Self) -> bool {
         self.start.0 <= other.start.0 && self.end.0 >= other.end.0
     }
 
-    fn overlaps(&self, other: &Range) -> bool {
+    fn overlaps(self, other: Self) -> bool {
         self.start <= other.end && self.end >= other.start
     }
 }
@@ -102,12 +102,12 @@ impl Pairs {
     fn count_containing(&self) -> usize {
         self.0
             .iter()
-            .filter(|(r1, r2)| r1.contains(r2) || r2.contains(r1))
+            .filter(|(r1, r2)| r1.contains(*r2) || r2.contains(*r1))
             .count()
     }
 
     fn count_overlapping(&self) -> usize {
-        self.0.iter().filter(|(r1, r2)| r1.overlaps(r2)).count()
+        self.0.iter().filter(|(r1, r2)| r1.overlaps(*r2)).count()
     }
 }
 

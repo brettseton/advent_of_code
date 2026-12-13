@@ -19,14 +19,14 @@ impl Pattern {
 
     fn column_heights(pattern: &[String], is_lock: bool) -> Vec<i32> {
         let mut heights = vec![];
-        let height = pattern.len() as i32 - 1;
+        let height = i32::try_from(pattern.len()).expect("value fits in i32") - 1;
 
         for col in 0..pattern[0].len() {
             if is_lock {
                 let mut pin_height = 0;
                 for (row, line) in pattern.iter().enumerate() {
                     if line.chars().nth(col).unwrap() == '#' {
-                        pin_height = row as i32;
+                        pin_height = i32::try_from(row).expect("value fits in i32");
                     }
                 }
                 heights.push(pin_height);
@@ -34,7 +34,7 @@ impl Pattern {
                 let mut key_height = 0;
                 for (row, line) in pattern.iter().enumerate().rev() {
                     if line.chars().nth(col).unwrap() == '#' {
-                        key_height = height - row as i32;
+                        key_height = height - i32::try_from(row).expect("value fits in i32");
                     }
                 }
                 heights.push(key_height);

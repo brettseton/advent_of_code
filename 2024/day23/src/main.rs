@@ -90,8 +90,8 @@ impl Graph {
 
     fn node_name(node: usize) -> [char; 2] {
         [
-            (b'a' + (node / LETTERS) as u8) as char,
-            (b'a' + (node % LETTERS) as u8) as char,
+            (b'a' + u8::try_from(node / LETTERS).expect("node is below LETTERS squared")) as char,
+            (b'a' + u8::try_from(node % LETTERS).expect("remainder is below LETTERS")) as char,
         ]
     }
 
@@ -175,7 +175,7 @@ impl Graph {
 }
 
 fn part1(input: &str) -> i32 {
-    Graph::parse(input).count_triangles_with_t() as i32
+    i32::try_from(Graph::parse(input).count_triangles_with_t()).expect("count fits in i32")
 }
 
 fn part2(input: &str) -> String {

@@ -29,7 +29,7 @@ impl FromStr for Operation {
                 .parse()
                 .map(Self::Add)
                 .map_err(|_| "Invalid add arg".to_string()),
-            _ => Err(format!("Unknown operation format: {}", s)),
+            _ => Err(format!("Unknown operation format: {s}")),
         }
     }
 }
@@ -58,7 +58,7 @@ impl FromStr for Monkey {
     type Err = String;
 
     fn from_str(block: &str) -> Result<Self, Self::Err> {
-        let lines: Vec<&str> = block.lines().map(|l| l.trim()).collect();
+        let lines: Vec<&str> = block.lines().map(str::trim).collect();
         if lines.len() < 6 {
             return Err("Incomplete monkey block".to_string());
         }
@@ -114,7 +114,7 @@ impl MonkeySimulation {
         let monkeys = input
             .trim()
             .split("\n\n")
-            .map(|block| block.parse::<Monkey>())
+            .map(str::parse::<Monkey>)
             .collect::<Result<Vec<_>, _>>()?;
         let common_multiple: u64 = monkeys.iter().map(|m| m.test_divisor).product();
         assert!(common_multiple < 1 << 32);
@@ -168,7 +168,7 @@ impl MonkeySimulation {
             let newest = states.len() - 1;
             if states[newest] == states[tortoise] {
                 let length = newest - tortoise;
-                let start = (0..)
+                let start = (0..states.len())
                     .find(|&i| states[i] == states[i + length])
                     .expect("a repeated state has a first occurrence");
                 break (start, start + length);
@@ -218,7 +218,11 @@ impl MonkeySimulation {
     fn monkey_business(&self) -> i64 {
         let mut counts: Vec<_> = self.monkeys.iter().map(|m| m.inspection_count).collect();
         counts.sort_unstable_by(|a, b| b.cmp(a));
-        counts.iter().take(2).map(|&c| c as i64).product()
+        counts
+            .iter()
+            .take(2)
+            .map(|&c| i64::try_from(c).expect("inspection count fits in i64"))
+            .product()
     }
 }
 
@@ -260,11 +264,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 2713310158);
+        assert_eq!(part2(TEST_INPUT_1), 2_713_310_158);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 14561971968);
+        assert_eq!(part2(TEST_INPUT_2), 14_561_971_968);
     }
 }

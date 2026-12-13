@@ -73,9 +73,10 @@ impl Group {
     }
 
     fn find_badge(&self) -> char {
-        if self.rucksacks.is_empty() {
-            panic!("Cannot find badge in empty group");
-        }
+        assert!(
+            !self.rucksacks.is_empty(),
+            "Cannot find badge in empty group"
+        );
 
         let mut candidates: HashSet<char> = self.rucksacks[0]
             .compartment1

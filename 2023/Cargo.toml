@@ -6,3 +6,4 @@ resolver = "3"
 needless_return = "allow"
 redundant_field_names = "allow"
 upper_case_acronyms = "allow"
+pedantic = { level = "warn", priority = -1 }

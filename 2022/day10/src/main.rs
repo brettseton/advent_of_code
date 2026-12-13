@@ -60,7 +60,7 @@ impl<'a> Cpu<'a> {
         self.get_register_history()
             .iter()
             .enumerate()
-            .map(|(i, &x)| (i as i32 + 1, x))
+            .map(|(i, &x)| (i32::try_from(i).expect("history length fits in i32") + 1, x))
             .filter(|(cycle, _)| {
                 (*cycle - FIRST_SIGNAL_CYCLE) % SIGNAL_CYCLE_STEP == 0 && *cycle <= MAX_SIGNAL_CYCLE
             })
@@ -81,7 +81,8 @@ impl Screen {
         let mut output = String::with_capacity(capacity);
 
         for (i, &x) in history.iter().enumerate() {
-            let pos = (i as i32) % SCREEN_WIDTH;
+            let i = i32::try_from(i).expect("history length fits in i32");
+            let pos = i % SCREEN_WIDTH;
 
             let is_sprite_visible = (pos - x).abs() <= SPRITE_RADIUS;
             output.push(if is_sprite_visible { '#' } else { '.' });
@@ -90,7 +91,7 @@ impl Screen {
                 output.push('\n');
             }
 
-            if i as i32 + 1 >= SCREEN_WIDTH * SCREEN_HEIGHT {
+            if i + 1 >= SCREEN_WIDTH * SCREEN_HEIGHT {
                 break;
             }
         }

@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 174103751);
+        assert_eq!(part1(TEST_INPUT_2), 174_103_751);
     }
 
     #[test]
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 100411201);
+        assert_eq!(part2(TEST_INPUT_2), 100_411_201);
     }
 
     #[test]

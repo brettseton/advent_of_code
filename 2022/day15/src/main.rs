@@ -113,7 +113,7 @@ impl SensorSystem {
     }
 
     fn count_impossible_positions(&self) -> i64 {
-        let target_row = if self.is_example() { 10 } else { 2000000 };
+        let target_row = if self.is_example() { 10 } else { 2_000_000 };
         let intervals: Vec<_> = self
             .sensors
             .iter()
@@ -121,7 +121,7 @@ impl SensorSystem {
             .collect();
 
         let merged = Interval::merge_all(intervals);
-        let total_covered: i64 = merged.iter().map(|i| i.len()).sum();
+        let total_covered: i64 = merged.iter().map(Interval::len).sum();
 
         let beacons_in_coverage = self
             .sensors
@@ -131,13 +131,15 @@ impl SensorSystem {
             .collect::<HashSet<_>>()
             .into_iter()
             .filter(|&x| merged.iter().any(|i| i.contains(x)))
-            .count() as i64;
+            .count();
+        let beacons_in_coverage =
+            i64::try_from(beacons_in_coverage).expect("beacon count fits in i64");
 
         total_covered - beacons_in_coverage
     }
 
     fn find_distress_beacon_frequency(&self) -> Option<i64> {
-        let max_coord = if self.is_example() { 20 } else { 4000000 };
+        let max_coord = if self.is_example() { 20 } else { 4_000_000 };
         let mut pos_coeffs = Vec::with_capacity(self.sensors.len() * 2);
         let mut neg_coeffs = Vec::with_capacity(self.sensors.len() * 2);
 
@@ -153,7 +155,7 @@ impl SensorSystem {
             for &b in &neg_coeffs {
                 if (a + b) % 2 == 0 {
                     let x = (b - a) / 2;
-                    let y = (a + b) / 2;
+                    let y = i64::midpoint(a, b);
 
                     if x >= 0 && x <= max_coord && y >= 0 && y <= max_coord {
                         let candidate = Point { x, y };
@@ -197,16 +199,16 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 4861076);
+        assert_eq!(part1(TEST_INPUT_2), 4_861_076);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 56000011);
+        assert_eq!(part2(TEST_INPUT_1), 56_000_011);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 10649103160102);
+        assert_eq!(part2(TEST_INPUT_2), 10_649_103_160_102);
     }
 }

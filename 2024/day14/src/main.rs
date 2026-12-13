@@ -65,6 +65,10 @@ impl Room {
         quadrants.iter().product()
     }
 
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "Robot::at wraps coordinates into [0, size) and size is positive, so the casts are non-negative and sit in the per-robot hot loop"
+    )]
     fn rows_may_hold_run(&self, t: i32) -> bool {
         let mut counts = vec![0u32; self.height as usize];
         for robot in &self.robots {
@@ -73,6 +77,10 @@ impl Room {
         counts.iter().any(|&count| count >= TREE_RUN)
     }
 
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "Robot::at wraps coordinates into [0, size) and size is positive, so the casts are non-negative and sit in the per-robot hot loop"
+    )]
     fn has_run(&self, t: i32) -> bool {
         let mut rows = vec![0u128; self.height as usize];
         for robot in &self.robots {
@@ -88,6 +96,10 @@ impl Room {
         })
     }
 
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "Robot::at wraps coordinates into [0, size) and size is positive, so the casts are non-negative and sit in the per-robot hot loop"
+    )]
     fn first_tree_time(&self) -> Option<i32> {
         let candidate_rows: Vec<bool> = (0..self.height)
             .map(|t| self.rows_may_hold_run(t))
@@ -124,7 +136,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 217132650);
+        assert_eq!(part1(TEST_INPUT_2), 217_132_650);
     }
 
     #[test]

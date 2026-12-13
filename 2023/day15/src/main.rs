@@ -20,20 +20,17 @@ impl Sequence {
 
     fn box_score(&self) -> usize {
         let mut boxes: Vec<Vec<Lens>> = vec![vec![]; 256];
-        for calc in self.0.iter() {
+        for calc in &self.0 {
             if calc.contains('-') {
                 if let Some((label, _operation)) = calc.split_once('-') {
                     let hash = Self::hash(label);
 
-                    match boxes[hash]
+                    if let Some((index, _)) = boxes[hash]
                         .iter()
                         .enumerate()
                         .find(|(_i, x)| x.label == label)
                     {
-                        Some((index, _)) => {
-                            boxes[hash].remove(index);
-                        }
-                        None => continue,
+                        boxes[hash].remove(index);
                     }
                 }
             } else if let Some((label, focal_length_str)) = calc.split_once('=') {
@@ -107,7 +104,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 512283);
+        assert_eq!(part1(TEST_INPUT_2), 512_283);
     }
 
     #[test]
@@ -117,6 +114,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 215827);
+        assert_eq!(part2(TEST_INPUT_2), 215_827);
     }
 }

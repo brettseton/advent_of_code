@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 10151663816849);
+        assert_eq!(part2(TEST_INPUT_2), 10_151_663_816_849);
     }
 
     #[test]

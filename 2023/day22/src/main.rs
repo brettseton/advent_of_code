@@ -72,7 +72,7 @@ impl BrickStack {
 
     fn get_disintegration_count_and_fallen_sum(&self) -> (usize, usize) {
         let mut bricks = self.bricks.clone();
-        bricks.sort_by_key(|b| b.min_z());
+        bricks.sort_by_key(Brick::min_z);
 
         let max_x = bricks.iter().map(|b| *b.x_range().end()).max().unwrap_or(0);
         let max_y = bricks.iter().map(|b| *b.y_range().end()).max().unwrap_or(0);

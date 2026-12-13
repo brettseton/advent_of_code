@@ -32,7 +32,7 @@ impl LightId {
             "light ids must be below {}",
             Self::COUNT
         );
-        Self(index as u16)
+        Self(u16::try_from(index).expect("asserted below COUNT"))
     }
 
     fn index(self) -> usize {
@@ -218,7 +218,7 @@ impl Wiring {
             let (a, b) = (i64::from(a), i64::from(b));
             let on_grid = (a + b - layout.span) % 2 == 0
                 && (0..=layout.span).contains(&((a + b - layout.span) / 2))
-                && (0..=layout.span).contains(&((a - b + layout.span) / 2));
+                && (0..=layout.span).contains(&i64::midpoint(a - b, layout.span));
             assert!(on_grid, "light {light} does not sit on a square grid");
         }
         let side = layout.span + 1;
@@ -246,7 +246,7 @@ impl Layout {
         let (a, b) = (i64::from(a), i64::from(self.from_along[light.index()]));
         Some(Cell {
             row: (a + b - self.span) / 2,
-            col: (a - b + self.span) / 2,
+            col: i64::midpoint(a - b, self.span),
         })
     }
 

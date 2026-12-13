@@ -40,7 +40,7 @@ impl Operator {
         }
     }
 
-    fn apply(&self, left: i64, right: i64) -> i64 {
+    fn apply(self, left: i64, right: i64) -> i64 {
         match self {
             Self::Add => left + right,
             Self::Sub => left - right,
@@ -49,7 +49,7 @@ impl Operator {
         }
     }
 
-    fn inverse_left(&self, target: i64, right_val: i64) -> i64 {
+    fn inverse_left(self, target: i64, right_val: i64) -> i64 {
         match self {
             Self::Add => target - right_val,
             Self::Sub => target + right_val,
@@ -58,7 +58,7 @@ impl Operator {
         }
     }
 
-    fn inverse_right(&self, target: i64, left_val: i64) -> i64 {
+    fn inverse_right(self, target: i64, left_val: i64) -> i64 {
         match self {
             Self::Add => target - left_val,
             Self::Sub => left_val - target,
@@ -166,13 +166,12 @@ impl Monkeys {
     }
 
     fn get_yell_number(&self) -> i64 {
-        let (left, right) = match self
+        let Job::Operation(left, _, right) = self
             .0
             .get(&Monkey::from(ROOT))
             .expect("Root monkey not found")
-        {
-            Job::Operation(l, _, r) => (l, r),
-            _ => panic!("Root monkey must have an operation job"),
+        else {
+            panic!("Root monkey must have an operation job")
         };
 
         if self.has_humn(left) {
@@ -212,7 +211,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 268597611536314);
+        assert_eq!(part1(TEST_INPUT_2), 268_597_611_536_314);
     }
 
     #[test]
@@ -222,6 +221,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 3451534022348);
+        assert_eq!(part2(TEST_INPUT_2), 3_451_534_022_348);
     }
 }

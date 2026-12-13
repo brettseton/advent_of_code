@@ -29,7 +29,10 @@ struct AshRockMap {
 impl AshRockMap {
     fn parse(input: &str) -> Self {
         Self {
-            map: input.lines().map(|x| x.to_string()).collect(),
+            map: input
+                .lines()
+                .map(std::string::ToString::to_string)
+                .collect(),
         }
     }
 
@@ -48,7 +51,7 @@ impl AshRockMap {
                     .map(|y| {
                         self.map
                             .get(y)
-                            .unwrap_or(&"".to_string())
+                            .unwrap_or(&String::new())
                             .chars()
                             .nth(x)
                             .unwrap_or(' ')
@@ -102,21 +105,18 @@ impl AshRockMap {
                         if num_differences + acc_differences <= allowed_differences {
                             acc_differences += num_differences;
                             continue;
-                        } else {
-                            break;
                         }
-                    } else {
-                        if acc_differences != allowed_differences {
-                            break;
-                        }
-                        return Some(index);
+                        break;
                     }
-                } else {
                     if acc_differences != allowed_differences {
                         break;
                     }
                     return Some(index);
                 }
+                if acc_differences != allowed_differences {
+                    break;
+                }
+                return Some(index);
             }
 
             prev = line;

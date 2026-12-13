@@ -52,19 +52,22 @@ impl Computer {
         let mut instruction_pointer = 0;
 
         while instruction_pointer < self.program.len() as u64 {
-            let opcode = self.program[instruction_pointer as usize];
-            let literal_operand = self.program[instruction_pointer as usize + 1];
+            let opcode =
+                self.program[usize::try_from(instruction_pointer).expect("value fits in usize")];
+            let literal_operand = self.program
+                [usize::try_from(instruction_pointer).expect("value fits in usize") + 1];
             let combo_operand = match literal_operand {
                 0..=3 => literal_operand,
                 4 => self.register_a,
                 5 => self.register_b,
                 6 => self.register_c,
-                _ => panic!("Invalid opcode: {}", opcode),
+                _ => panic!("Invalid opcode: {opcode}"),
             };
 
             match opcode {
                 0 => {
-                    let denominator = 2_u64.pow(combo_operand as u32);
+                    let denominator =
+                        2_u64.pow(u32::try_from(combo_operand).expect("value fits in u32"));
                     self.register_a /= denominator;
                     instruction_pointer += 2;
                 }
@@ -92,16 +95,18 @@ impl Computer {
                     instruction_pointer += 2;
                 }
                 6 => {
-                    let denominator = 2_u64.pow(combo_operand as u32);
+                    let denominator =
+                        2_u64.pow(u32::try_from(combo_operand).expect("value fits in u32"));
                     self.register_b = self.register_a / denominator;
                     instruction_pointer += 2;
                 }
                 7 => {
-                    let denominator = 2_u64.pow(combo_operand as u32);
+                    let denominator =
+                        2_u64.pow(u32::try_from(combo_operand).expect("value fits in u32"));
                     self.register_c = self.register_a / denominator;
                     instruction_pointer += 2;
                 }
-                _ => panic!("Invalid opcode: {}", opcode),
+                _ => panic!("Invalid opcode: {opcode}"),
             }
         }
 
@@ -111,7 +116,7 @@ impl Computer {
     fn output_string(&mut self) -> String {
         self.run_program()
             .iter()
-            .map(|x| x.to_string())
+            .map(std::string::ToString::to_string)
             .collect::<Vec<String>>()
             .join(",")
     }
@@ -206,11 +211,11 @@ mod tests {
 
     #[test]
     fn test5_part2() {
-        assert_eq!(part2(TEST_INPUT_5), 117440);
+        assert_eq!(part2(TEST_INPUT_5), 117_440);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 236548287712877);
+        assert_eq!(part2(TEST_INPUT_2), 236_548_287_712_877);
     }
 }

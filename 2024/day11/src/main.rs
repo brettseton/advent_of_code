@@ -96,11 +96,11 @@ impl StoneGraph {
 }
 
 fn part1(input: &str) -> i32 {
-    Stones::parse(input).total_after(25) as i32
+    i32::try_from(Stones::parse(input).total_after(25)).expect("part 1 total fits in i32")
 }
 
 fn part2(input: &str) -> i64 {
-    Stones::parse(input).total_after(75) as i64
+    Stones::parse(input).total_after(75).cast_signed()
 }
 
 fn main() {
@@ -122,16 +122,16 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 193269);
+        assert_eq!(part1(TEST_INPUT_2), 193_269);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 65601038650482);
+        assert_eq!(part2(TEST_INPUT_1), 65_601_038_650_482);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 228449040027793);
+        assert_eq!(part2(TEST_INPUT_2), 228_449_040_027_793);
     }
 }

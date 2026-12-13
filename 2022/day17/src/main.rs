@@ -71,7 +71,7 @@ impl FallingRock {
 
     fn pushed(&self, direction: Direction) -> Option<[u8; 4]> {
         let mut rows = self.rows;
-        for row in rows.iter_mut() {
+        for row in &mut rows {
             match direction {
                 Direction::Left if *row & 1 != 0 => return None,
                 Direction::Right if *row & (1 << (Chamber::WIDTH - 1)) != 0 => return None,
@@ -121,7 +121,7 @@ impl Chamber {
         }
     }
 
-    fn is_colliding(&self, rows: &[u8; 4], bottom: usize, height: usize) -> bool {
+    fn is_colliding(&self, rows: [u8; 4], bottom: usize, height: usize) -> bool {
         rows[..height]
             .iter()
             .zip(self.rows.iter().skip(bottom))
@@ -162,12 +162,12 @@ impl Chamber {
             self.jet_idx = (self.jet_idx + 1) % self.jets.len();
 
             if let Some(pushed) = rock.pushed(jet)
-                && !self.is_colliding(&pushed, rock.bottom, rock.height)
+                && !self.is_colliding(pushed, rock.bottom, rock.height)
             {
                 rock.rows = pushed;
             }
 
-            if rock.bottom == 0 || self.is_colliding(&rock.rows, rock.bottom - 1, rock.height) {
+            if rock.bottom == 0 || self.is_colliding(rock.rows, rock.bottom - 1, rock.height) {
                 self.settle(&rock);
                 return;
             }
@@ -238,11 +238,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 1514285714288);
+        assert_eq!(part2(TEST_INPUT_1), 1_514_285_714_288);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 1572093023267);
+        assert_eq!(part2(TEST_INPUT_2), 1_572_093_023_267);
     }
 }

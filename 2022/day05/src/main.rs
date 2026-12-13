@@ -29,7 +29,7 @@ impl<'a> CrateMover9000<'a> {
         Self(input)
     }
 }
-impl<'a> Crane for CrateMover9000<'a> {
+impl Crane for CrateMover9000<'_> {
     fn input(&self) -> &str {
         self.0
     }
@@ -49,7 +49,7 @@ impl<'a> CrateMover9001<'a> {
         Self(input)
     }
 }
-impl<'a> Crane for CrateMover9001<'a> {
+impl Crane for CrateMover9001<'_> {
     fn input(&self) -> &str {
         self.0
     }

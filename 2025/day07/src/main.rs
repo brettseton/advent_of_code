@@ -46,7 +46,7 @@ impl Manifold {
                 }
             }
 
-            new_beams.sort();
+            new_beams.sort_unstable();
             new_beams.dedup();
             active_beams = new_beams;
         }
@@ -124,6 +124,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 80158285728929);
+        assert_eq!(part2(TEST_INPUT_2), 80_158_285_728_929);
     }
 }

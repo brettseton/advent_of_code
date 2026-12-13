@@ -32,15 +32,10 @@ impl Direction {
 
     fn new(str: &str) -> Direction {
         match str.chars().nth(0) {
-            Some('U') => Direction::North,
-            Some('R') => Direction::East,
-            Some('D') => Direction::South,
-            Some('L') => Direction::West,
-
-            Some('0') => Direction::East,
-            Some('1') => Direction::South,
-            Some('2') => Direction::West,
-            Some('3') => Direction::North,
+            Some('U' | '3') => Direction::North,
+            Some('R' | '0') => Direction::East,
+            Some('D' | '1') => Direction::South,
+            Some('L' | '2') => Direction::West,
             _ => panic!(),
         }
     }
@@ -61,7 +56,7 @@ impl PartialOrd for Direction {
 #[derive(Clone, Eq, PartialEq)]
 struct DigStep {
     traveling: Direction,
-    steps: usize,
+    steps: isize,
 }
 
 #[derive(Clone, Copy)]
@@ -83,7 +78,7 @@ impl DigPlan {
                 match encoding {
                     Encoding::Plain => {
                         let traveling = Direction::new(split.next().unwrap());
-                        let steps = split.next().unwrap().parse::<usize>().unwrap();
+                        let steps = split.next().unwrap().parse::<isize>().unwrap();
                         DigStep { traveling, steps }
                     }
                     Encoding::Hex => {
@@ -94,7 +89,7 @@ impl DigPlan {
                             .trim_end_matches(')');
                         DigStep {
                             traveling: Direction::new(&hex_color[6..=6]),
-                            steps: usize::from_str_radix(&hex_color[1..=5], 16).unwrap(),
+                            steps: isize::from_str_radix(&hex_color[1..=5], 16).unwrap(),
                         }
                     }
                 }
@@ -113,18 +108,18 @@ impl DigPlan {
         let mut previous_x = 0;
         let mut previous_y = 0;
 
-        for step in self.dig_plan.iter() {
+        for step in &self.dig_plan {
             let (dx, dy) = step.traveling.get_delta();
-            current_x += dx * step.steps as isize;
-            current_y += dy * step.steps as isize;
-            boundary += step.steps as isize;
+            current_x += dx * step.steps;
+            current_y += dy * step.steps;
+            boundary += step.steps;
             area += (previous_y + current_y) * (previous_x - current_x);
             previous_x = current_x;
             previous_y = current_y;
         }
 
         // Pick's theorem https://en.wikipedia.org/wiki/Pick%27s_theorem
-        ((boundary + area) / 2) as usize + 1
+        usize::try_from(isize::midpoint(boundary, area)).expect("area is non-negative") + 1
     }
 }
 
@@ -160,11 +155,11 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), 952408144115);
+        assert_eq!(part2(TEST_INPUT_1), 952_408_144_115);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 82712746433310);
+        assert_eq!(part2(TEST_INPUT_2), 82_712_746_433_310);
     }
 }

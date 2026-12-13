@@ -77,19 +77,19 @@ impl Inventory {
         Self { fresh, ids }
     }
 
-    fn fresh_available(&self) -> i32 {
+    fn fresh_available(&self) -> usize {
         self.ids
             .iter()
             .filter(|&&id| self.fresh.iter().any(|r| r.contains(id)))
-            .count() as i32
+            .count()
     }
 
     fn fresh_total(&self) -> i64 {
-        self.fresh.iter().map(|r| r.len()).sum()
+        self.fresh.iter().map(Range::len).sum()
     }
 }
 
-fn part1(input: &str) -> i32 {
+fn part1(input: &str) -> usize {
     Inventory::parse(input).fresh_available()
 }
 
@@ -126,6 +126,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 350513176552950);
+        assert_eq!(part2(TEST_INPUT_2), 350_513_176_552_950);
     }
 }

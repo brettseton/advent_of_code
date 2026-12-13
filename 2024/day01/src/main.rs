@@ -22,8 +22,8 @@ impl LocationLists {
     }
 
     fn total_distance(mut self) -> i32 {
-        self.left.sort();
-        self.right.sort();
+        self.left.sort_unstable();
+        self.right.sort_unstable();
 
         self.left
             .iter()
@@ -36,7 +36,8 @@ impl LocationLists {
         self.left
             .iter()
             .map(|&num| {
-                let count = self.right.iter().filter(|&&x| x == num).count() as i32;
+                let count = i32::try_from(self.right.iter().filter(|&&x| x == num).count())
+                    .expect("value fits in i32");
                 num * count
             })
             .sum()
@@ -70,7 +71,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 2086478);
+        assert_eq!(part1(TEST_INPUT_2), 2_086_478);
     }
 
     #[test]
@@ -80,6 +81,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 24941624);
+        assert_eq!(part2(TEST_INPUT_2), 24_941_624);
     }
 }

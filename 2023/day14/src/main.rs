@@ -64,7 +64,12 @@ impl Platform {
 
         let segments = cubes
             .iter()
-            .map(|&cube_row| Self::segments_of(cube_row, width as u32))
+            .map(|&cube_row| {
+                Self::segments_of(
+                    cube_row,
+                    u32::try_from(width).expect("row width fits in a u32 bitmask"),
+                )
+            })
             .collect();
         let height = cubes.len();
         Self {
@@ -211,7 +216,7 @@ mod tests {
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2), 106186);
+        assert_eq!(part1(TEST_INPUT_2), 106_186);
     }
 
     #[test]
@@ -221,6 +226,6 @@ mod tests {
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), 106390);
+        assert_eq!(part2(TEST_INPUT_2), 106_390);
     }
 }
