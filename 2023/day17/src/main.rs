@@ -27,11 +27,13 @@ impl HeatMap {
 
     fn parse(input: &str) -> HeatMap {
         let width = input.lines().next().map_or(0, str::len);
-        let loss: Vec<usize> = input
-            .lines()
-            .flat_map(str::bytes)
-            .map(|digit| usize::from(digit - b'0'))
-            .collect();
+        let mut loss = Vec::with_capacity(input.len());
+        loss.extend(
+            input
+                .lines()
+                .flat_map(str::bytes)
+                .map(|digit| usize::from(digit - b'0')),
+        );
         let height = loss.len() / width;
         HeatMap {
             loss,
@@ -68,8 +70,8 @@ impl HeatMap {
         }
 
         for heat in 0.. {
-            let bucket = std::mem::take(&mut buckets[heat % HeatMap::BUCKETS]);
-            for (cell, axis) in bucket {
+            let mut bucket = std::mem::take(&mut buckets[heat % HeatMap::BUCKETS]);
+            for &(cell, axis) in &bucket {
                 if cell == target {
                     return heat;
                 }
@@ -94,6 +96,8 @@ impl HeatMap {
                     }
                 }
             }
+            bucket.clear();
+            buckets[heat % HeatMap::BUCKETS] = bucket;
         }
 
         unreachable!();

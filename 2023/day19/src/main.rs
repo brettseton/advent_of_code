@@ -3,158 +3,145 @@ use std::str::FromStr;
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-#[derive(Clone)]
-struct PartRange {
-    start_x: usize,
-    finish_x: usize,
-    start_m: usize,
-    finish_m: usize,
-    start_a: usize,
-    finish_a: usize,
-    start_s: usize,
-    finish_s: usize,
-    start_label: String,
+#[derive(Clone, Copy)]
+struct PartRange<'a> {
+    ranges: [(usize, usize); 4],
+    start_label: &'a str,
 }
 
-impl PartRange {
+impl<'a> PartRange<'a> {
     fn full() -> Self {
         Self {
-            start_x: 1,
-            finish_x: 4000,
-            start_m: 1,
-            finish_m: 4000,
-            start_a: 1,
-            finish_a: 4000,
-            start_s: 1,
-            finish_s: 4000,
-            start_label: "in".to_string(),
+            ranges: [(1, 4000); 4],
+            start_label: "in",
         }
     }
 
-    fn get_range(&self, s: &str) -> (usize, usize) {
+    fn variable_index(s: &str) -> usize {
         match s {
-            "x" => (self.start_x, self.finish_x),
-            "m" => (self.start_m, self.finish_m),
-            "a" => (self.start_a, self.finish_a),
-            "s" => (self.start_s, self.finish_s),
+            "x" => 0,
+            "m" => 1,
+            "a" => 2,
+            "s" => 3,
             _ => panic!("no char"),
         }
     }
 
-    fn set_start(&mut self, s: &str, v: usize) {
-        match s {
-            "x" => self.start_x = v,
-            "m" => self.start_m = v,
-            "a" => self.start_a = v,
-            "s" => self.start_s = v,
-            _ => panic!("no char"),
-        }
+    fn volume(&self) -> usize {
+        self.ranges
+            .iter()
+            .map(|(start, finish)| finish - start + 1)
+            .product()
     }
+}
 
-    fn set_finish(&mut self, s: &str, v: usize) {
-        match s {
-            "x" => self.finish_x = v,
-            "m" => self.finish_m = v,
-            "a" => self.finish_a = v,
-            "s" => self.finish_s = v,
-            _ => panic!("no char"),
+#[derive(Clone, Copy)]
+struct Condition {
+    variable: usize,
+    is_less: bool,
+    amount: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Rule<'a> {
+    condition: Option<Condition>,
+    destination: &'a str,
+}
+
+impl<'a> Rule<'a> {
+    fn parse(input: &'a str) -> Self {
+        let Some((condition, destination)) = input.split_once(':') else {
+            return Self {
+                condition: None,
+                destination: input,
+            };
+        };
+
+        let (variable, is_less, amount) = if let Some((v, a)) = condition.split_once('<') {
+            (v, true, a)
+        } else {
+            let (v, a) = condition.split_once('>').expect("comparison");
+            (v, false, a)
+        };
+
+        Self {
+            condition: Some(Condition {
+                variable: PartRange::variable_index(variable),
+                is_less,
+                amount: usize::from_str(amount).unwrap(),
+            }),
+            destination,
         }
     }
 }
 
-struct Machine {
-    workflows: Vec<Workflow>,
-    input_conditions: Vec<Vec<(String, usize)>>,
+struct Machine<'a> {
+    workflows: Vec<Workflow<'a>>,
+    rules: Vec<Rule<'a>>,
+    input_conditions: Vec<[usize; 4]>,
 }
 
-impl Machine {
-    fn parse(input: &str) -> Self {
+impl<'a> Machine<'a> {
+    fn parse(input: &'a str) -> Self {
         let mut split = input.split("\n\n");
 
+        let mut rules = Vec::new();
         let workflows: Vec<Workflow> = split
             .nth(0)
             .unwrap()
             .lines()
             .filter(|s| !s.is_empty())
-            .map(Workflow::parse)
+            .map(|line| Workflow::parse(line, &mut rules))
             .collect();
-        let input_conditions: Vec<Vec<(String, usize)>> = split
+        let input_conditions: Vec<[usize; 4]> = split
             .nth(0)
             .unwrap()
             .lines()
             .map(|s| {
-                s.trim_start_matches('{')
-                    .trim_end_matches('}')
-                    .split(',')
-                    .map(|n| {
-                        let mut split = n.split('=');
-                        (
-                            split.next().unwrap().to_string(),
-                            usize::from_str(split.next().unwrap()).unwrap(),
-                        )
-                    })
-                    .collect::<Vec<(String, usize)>>()
+                let mut values = [0; 4];
+                for n in s.trim_start_matches('{').trim_end_matches('}').split(',') {
+                    let (name, value) = n.split_once('=').unwrap();
+                    values[PartRange::variable_index(name)] = usize::from_str(value).unwrap();
+                }
+                values
             })
             .collect();
 
         Self {
             workflows,
+            rules,
             input_conditions,
         }
     }
 
     fn get_accepted_sum(&self) -> usize {
-        let mut sum = 0;
-
-        for input_condition in self.input_conditions.iter() {
-            if self.is_accepted(input_condition) {
-                sum += input_condition.iter().map(|x| x.1).sum::<usize>();
-            }
-        }
-
-        sum
+        self.input_conditions
+            .iter()
+            .filter(|input_condition| self.is_accepted(input_condition))
+            .map(|input_condition| input_condition.iter().sum::<usize>())
+            .sum()
     }
 
-    fn is_accepted(&self, input_condition: &[(String, usize)]) -> bool {
+    fn is_accepted(&self, input_condition: &[usize; 4]) -> bool {
         let mut current_label = "in";
 
         while let Some(workflow) = self.workflows.iter().find(|&x| x.label == current_label) {
-            for rule in workflow.rules.iter() {
-                if rule.1.is_none() {
-                    current_label = rule.0.as_str();
+            for rule in &self.rules[workflow.rules.clone()] {
+                let Some(condition) = rule.condition else {
+                    current_label = rule.destination;
                     break;
-                }
+                };
 
-                if let [label_str, amount_str] =
-                    &rule.0.split('<').map(String::from).collect::<Vec<String>>()[..]
-                {
-                    let input_value = match input_condition.iter().find(|&x| x.0.eq(label_str)) {
-                        Some(x) => x.1,
-                        None => 0,
-                    };
+                let input_value = input_condition[condition.variable];
+                let matched = if condition.is_less {
+                    input_value < condition.amount
+                } else {
+                    input_value > condition.amount
+                };
 
-                    let amount = usize::from_str(amount_str).unwrap();
-
-                    if input_value < amount {
-                        current_label = rule.1.as_ref().unwrap();
-                        break;
-                    }
-                }
-
-                if let [label_str, amount_str] =
-                    &rule.0.split('>').map(String::from).collect::<Vec<String>>()[..]
-                {
-                    let input_value = match input_condition.iter().find(|&x| x.0.eq(label_str)) {
-                        Some(x) => x.1,
-                        None => 0,
-                    };
-
-                    let amount = usize::from_str(amount_str).unwrap();
-
-                    if input_value > amount {
-                        current_label = rule.1.as_ref().unwrap();
-                        break;
-                    }
+                if matched {
+                    current_label = rule.destination;
+                    break;
                 }
             }
         }
@@ -166,128 +153,94 @@ impl Machine {
         self.get_accepted_sum_range(&[PartRange::full()])
     }
 
-    fn get_accepted_sum_range(&self, part_ranges: &[PartRange]) -> usize {
+    fn get_accepted_sum_range(&self, part_ranges: &[PartRange<'a>]) -> usize {
         let mut queue: Vec<PartRange> = part_ranges.to_vec();
-        let mut result: Vec<PartRange> = vec![];
+        let mut sum = 0;
 
         while let Some(part_range) = queue.pop() {
-            let workflow = self
+            let Some(workflow) = self
                 .workflows
                 .iter()
-                .find(|&x| x.label == part_range.start_label);
-
-            if workflow.is_none() {
-                result.push(part_range);
+                .find(|&x| x.label == part_range.start_label)
+            else {
+                if part_range.start_label == "A" {
+                    sum += part_range.volume();
+                }
                 continue;
-            }
+            };
 
-            for rule in workflow.unwrap().rules.iter() {
-                if rule.1.is_none() {
-                    let mut part = part_range.clone();
-                    part.start_label = rule.0.to_string();
-                    queue.push(part);
+            for rule in &self.rules[workflow.rules.clone()] {
+                let Some(condition) = rule.condition else {
+                    queue.push(PartRange {
+                        start_label: rule.destination,
+                        ..part_range
+                    });
+                    break;
+                };
+
+                let (start_range, end_range) = part_range.ranges[condition.variable];
+                let amount = condition.amount;
+
+                if amount > start_range && amount < end_range {
+                    let mut part1 = part_range;
+                    let mut part2 = part_range;
+                    if condition.is_less {
+                        part1.ranges[condition.variable].1 = amount - 1;
+                        part1.start_label = rule.destination;
+                        part2.ranges[condition.variable].0 = amount;
+                    } else {
+                        part1.ranges[condition.variable].1 = amount;
+                        part2.ranges[condition.variable].0 = amount + 1;
+                        part2.start_label = rule.destination;
+                    }
+                    queue.push(part1);
+                    queue.push(part2);
                     break;
                 }
 
-                if let [rule_variable_str, amount_str] =
-                    &rule.0.split('<').map(String::from).collect::<Vec<String>>()[..]
-                {
-                    let rule_amount = usize::from_str(amount_str).unwrap();
-
-                    let (start_range, end_range) = part_range.get_range(rule_variable_str);
-
-                    // Split range
-                    if rule_amount > start_range && rule_amount < end_range {
-                        let mut part1 = part_range.clone();
-                        part1.set_finish(rule_variable_str, rule_amount - 1);
-                        part1.start_label = rule.1.as_ref().unwrap().to_string();
-                        queue.push(part1);
-
-                        let mut part2 = part_range.clone();
-                        part2.set_start(rule_variable_str, rule_amount);
-                        part2.start_label = part_range.start_label.to_string();
-                        queue.push(part2);
-
-                        break;
-                    } else if end_range < rule_amount {
-                        let mut part = part_range.clone();
-                        part.start_label = rule.1.as_ref().unwrap().to_string();
-                        queue.push(part);
-                        break;
-                    }
-                }
-
-                if let [rule_variable_str, amount_str] =
-                    &rule.0.split('>').map(String::from).collect::<Vec<String>>()[..]
-                {
-                    let rule_amount = usize::from_str(amount_str).unwrap();
-
-                    let (start_range, end_range) = part_range.get_range(rule_variable_str);
-                    // Split range
-                    if rule_amount > start_range && rule_amount < end_range {
-                        let mut part1 = part_range.clone();
-                        part1.set_finish(rule_variable_str, rule_amount);
-                        part1.start_label = part_range.start_label.to_string();
-                        queue.push(part1);
-
-                        let mut part2 = part_range.clone();
-                        part2.set_start(rule_variable_str, rule_amount + 1);
-                        part2.start_label = rule.1.as_ref().unwrap().to_string();
-                        queue.push(part2);
-
-                        break;
-                    } else if start_range > rule_amount {
-                        let mut part = part_range.clone();
-                        part.start_label = rule.1.as_ref().unwrap().to_string();
-                        queue.push(part);
-                        break;
-                    }
+                let whole_range_matches = if condition.is_less {
+                    end_range < amount
+                } else {
+                    start_range > amount
+                };
+                if whole_range_matches {
+                    queue.push(PartRange {
+                        start_label: rule.destination,
+                        ..part_range
+                    });
+                    break;
                 }
             }
         }
 
-        result
-            .iter()
-            .map(|x| {
-                if x.start_label == "A" {
-                    (x.finish_x - x.start_x + 1)
-                        * (x.finish_m - x.start_m + 1)
-                        * (x.finish_a - x.start_a + 1)
-                        * (x.finish_s - x.start_s + 1)
-                } else {
-                    0
-                }
-            })
-            .sum::<usize>()
+        sum
     }
 }
 
-struct Workflow {
-    label: String,
-    rules: Vec<(String, Option<String>)>,
+struct Workflow<'a> {
+    label: &'a str,
+    rules: std::ops::Range<usize>,
 }
 
-impl Workflow {
-    fn parse(input: &str) -> Self {
+impl<'a> Workflow<'a> {
+    fn parse(input: &'a str, rules: &mut Vec<Rule<'a>>) -> Self {
         let mut split = input.split('{');
 
-        let label = split.next().unwrap().to_string();
-        let rules = split
-            .next()
-            .unwrap()
-            .trim_end_matches('}')
-            .split(',')
-            .map(|rule| {
-                let mut split = rule.split(':');
+        let label = split.next().unwrap();
+        let start = rules.len();
+        rules.extend(
+            split
+                .next()
+                .unwrap()
+                .trim_end_matches('}')
+                .split(',')
+                .map(Rule::parse),
+        );
 
-                let condition = split.next().unwrap().to_string();
-                let destination = split.next().map(|s| s.to_string());
-
-                (condition, destination)
-            })
-            .collect();
-
-        Self { label, rules }
+        Self {
+            label,
+            rules: start..rules.len(),
+        }
     }
 }
 

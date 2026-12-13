@@ -8,7 +8,7 @@ const TEST_INPUT_5: &str = include_str!("../input/test5.txt");
 
 struct PipeMap {
     start_location: Point,
-    map: Vec<char>,
+    map: Vec<u8>,
     map_width: usize,
     map_height: usize,
 }
@@ -17,11 +17,11 @@ impl PipeMap {
     fn parse(input: &str) -> Self {
         let map_width = input.lines().nth(0).unwrap_or("").len();
         let map_height = input.lines().count();
-        let map: Vec<char> = input.lines().flat_map(|x| x.chars()).collect();
+        let mut map = Vec::with_capacity(map_width * map_height);
+        map.extend(input.lines().flat_map(|x| x.bytes()));
         let start_location = map
             .iter()
-            .enumerate()
-            .position(|(_y, ch)| *ch == 'S')
+            .position(|ch| *ch == b'S')
             .map(|pos| (pos % map_width, pos / map_width))
             .expect("needs to be a start location");
 
@@ -36,7 +36,7 @@ impl PipeMap {
         }
     }
 
-    fn get(&self, x: usize, y: usize) -> Option<char> {
+    fn get(&self, x: usize, y: usize) -> Option<u8> {
         if x < self.map_width && y < self.map_height {
             let index = self.get_1d(x, y);
             Some(self.map[index])
@@ -54,12 +54,7 @@ impl PipeMap {
     }
 
     fn get_loop_length(&self) -> usize {
-        *self
-            .get_loop()
-            .iter()
-            .flat_map(|x| x.iter())
-            .max()
-            .expect("needs an element") as usize
+        *self.get_loop().iter().max().expect("needs an element") as usize
     }
 
     fn get_loop_area(&self) -> i32 {
@@ -68,12 +63,12 @@ impl PipeMap {
 
         let mut search_queue = VecDeque::new();
 
-        let connected_neighbors = self.get_start_neighbors(&self.start_location);
+        let first_neighbor = self
+            .get_start_neighbors(&self.start_location)
+            .next()
+            .unwrap();
 
-        search_queue.push_back((
-            connected_neighbors.first().unwrap().clone(),
-            self.start_location.clone(),
-        ));
+        search_queue.push_back((first_neighbor, self.start_location.clone()));
 
         let mut area: i32 = 0;
 
@@ -87,19 +82,12 @@ impl PipeMap {
 
             visited_map[self.get_1d_from_point(&point.0)] =
                 visited_map[self.get_1d_from_point(&point.1)] + 1;
-            let neighbors = self.get_connected_neighbors(&point.0);
 
-            for neighbor in neighbors {
+            for neighbor in self.get_connected_neighbors(&point.0) {
                 if visited_map[self.get_1d_from_point(&neighbor)] != -1 {
                     continue;
                 }
-                search_queue.push_back((
-                    neighbor,
-                    Point {
-                        x: point.0.x,
-                        y: point.0.y,
-                    },
-                ));
+                search_queue.push_back((neighbor, point.0.clone()));
             }
         }
 
@@ -108,15 +96,13 @@ impl PipeMap {
         area.abs() / 2 + 1 - loop_length / 2
     }
 
-    fn get_loop(&self) -> Vec<Vec<i32>> {
+    fn get_loop(&self) -> Vec<i32> {
         let mut visited_map = vec![-1; self.map_height * self.map_width];
         visited_map[self.start_location.x + self.start_location.y * self.map_width] = 0;
 
         let mut search_queue = VecDeque::new();
 
-        let connected_neighbors = self.get_start_neighbors(&self.start_location);
-
-        for neighbor in connected_neighbors {
+        for neighbor in self.get_start_neighbors(&self.start_location) {
             search_queue.push_back((neighbor, self.start_location.clone()));
         }
 
@@ -126,105 +112,76 @@ impl PipeMap {
             }
             visited_map[self.get_1d_from_point(&point.0)] =
                 visited_map[self.get_1d_from_point(&point.1)] + 1;
-            let neighbors = self.get_connected_neighbors(&point.0);
 
-            for neighbor in neighbors {
-                search_queue.push_back((
-                    neighbor,
-                    Point {
-                        x: point.0.x,
-                        y: point.0.y,
-                    },
-                ));
+            for neighbor in self.get_connected_neighbors(&point.0) {
+                search_queue.push_back((neighbor, point.0.clone()));
             }
         }
 
         visited_map
-            .chunks(self.map_width)
-            .map(|x| x.to_vec())
-            .collect::<Vec<Vec<i32>>>()
     }
 
-    fn get_start_neighbors(&self, start: &Point) -> Vec<Point> {
-        let mut start_neighbors = Vec::new();
+    fn get_start_neighbors(&self, start: &Point) -> impl Iterator<Item = Point> {
+        let west = (start.x > 0
+            && Self::get_connection_directions(self.get(start.x - 1, start.y).unwrap_or(b'.'))
+                .contains(&Directions::East))
+        .then(|| Point {
+            x: start.x - 1,
+            y: start.y,
+        });
+        let east = (start.x < self.map_width - 1
+            && Self::get_connection_directions(self.get(start.x + 1, start.y).unwrap_or(b'.'))
+                .contains(&Directions::West))
+        .then(|| Point {
+            x: start.x + 1,
+            y: start.y,
+        });
+        let north = (start.y > 0
+            && Self::get_connection_directions(self.get(start.x, start.y - 1).unwrap_or(b'.'))
+                .contains(&Directions::South))
+        .then(|| Point {
+            x: start.x,
+            y: start.y - 1,
+        });
+        let south = (start.y < self.map_height - 1
+            && Self::get_connection_directions(self.get(start.x, start.y + 1).unwrap_or(b'.'))
+                .contains(&Directions::North))
+        .then(|| Point {
+            x: start.x,
+            y: start.y + 1,
+        });
 
-        if start.x > 0
-            && Self::get_connection_directions(self.get(start.x - 1, start.y).unwrap_or('.'))
-                .contains(&Directions::East)
-        {
-            start_neighbors.push(Point {
-                x: start.x - 1,
-                y: start.y,
-            });
-        }
-        if start.x < self.map_width - 1
-            && Self::get_connection_directions(self.get(start.x + 1, start.y).unwrap_or('.'))
-                .contains(&Directions::West)
-        {
-            start_neighbors.push(Point {
-                x: start.x + 1,
-                y: start.y,
-            });
-        }
-
-        if start.y > 0
-            && Self::get_connection_directions(self.get(start.x, start.y - 1).unwrap_or('.'))
-                .contains(&Directions::South)
-        {
-            start_neighbors.push(Point {
-                x: start.x,
-                y: start.y - 1,
-            });
-        }
-
-        if start.y < self.map_height - 1
-            && Self::get_connection_directions(self.get(start.x, start.y + 1).unwrap_or('.'))
-                .contains(&Directions::North)
-        {
-            start_neighbors.push(Point {
-                x: start.x,
-                y: start.y + 1,
-            });
-        }
-
-        start_neighbors
+        [west, east, north, south].into_iter().flatten()
     }
 
-    fn get_connection_directions(pipe: char) -> Vec<Directions> {
+    fn get_connection_directions(pipe: u8) -> &'static [Directions] {
         match pipe {
-            'S' => vec![
+            b'S' => &[
                 Directions::North,
                 Directions::East,
                 Directions::South,
                 Directions::West,
             ],
-            '|' => vec![Directions::North, Directions::South],
-            '-' => vec![Directions::East, Directions::West],
-            'L' => vec![Directions::North, Directions::East],
-            'J' => vec![Directions::North, Directions::West],
-            '7' => vec![Directions::South, Directions::West],
-            'F' => vec![Directions::East, Directions::South],
-            '.' => vec![],
+            b'|' => &[Directions::North, Directions::South],
+            b'-' => &[Directions::East, Directions::West],
+            b'L' => &[Directions::North, Directions::East],
+            b'J' => &[Directions::North, Directions::West],
+            b'7' => &[Directions::South, Directions::West],
+            b'F' => &[Directions::East, Directions::South],
+            b'.' => &[],
             _ => panic!("unexpected character"),
         }
     }
 
-    fn get_connected_neighbors(&self, p: &Point) -> Vec<Point> {
-        let pipe1_connections = Self::get_connection_directions(self.get(p.x, p.y).unwrap_or('.'));
-        self.get_neighbors_from_directions(p, pipe1_connections)
-    }
-
-    fn get_neighbors_from_directions(&self, p: &Point, directions: Vec<Directions>) -> Vec<Point> {
-        let mut neighbors = Vec::new();
-        for direction in directions {
-            match direction {
-                Directions::North => neighbors.push(Point { x: p.x, y: p.y - 1 }),
-                Directions::East => neighbors.push(Point { x: p.x + 1, y: p.y }),
-                Directions::South => neighbors.push(Point { x: p.x, y: p.y + 1 }),
-                Directions::West => neighbors.push(Point { x: p.x - 1, y: p.y }),
-            }
-        }
-        neighbors
+    fn get_connected_neighbors(&self, p: &Point) -> impl Iterator<Item = Point> {
+        Self::get_connection_directions(self.get(p.x, p.y).unwrap_or(b'.'))
+            .iter()
+            .map(|direction| match direction {
+                Directions::North => Point { x: p.x, y: p.y - 1 },
+                Directions::East => Point { x: p.x + 1, y: p.y },
+                Directions::South => Point { x: p.x, y: p.y + 1 },
+                Directions::West => Point { x: p.x - 1, y: p.y },
+            })
     }
 }
 

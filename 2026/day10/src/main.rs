@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -9,8 +9,6 @@ const SHELTER: u8 = b'S';
 
 const UNREACHABLE: u16 = u16::MAX;
 const DIRECTIONS: usize = 4;
-/// Larger pair tables cost more to build than the search time they save.
-const PAIR_TABLE_LIMIT: usize = 1 << 18;
 const DENSE_STATE_LIMIT: u64 = 1 << 22;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -28,15 +26,23 @@ impl Cell {
 
 struct Compartment {
     exits: Vec<[Cell; DIRECTIONS]>,
+    climbs: Vec<Climb>,
     to_shelter: Vec<u16>,
-    shelter: Cell,
+    start: Cell,
+}
+
+#[derive(Clone, Copy)]
+struct Climb {
+    parent: Cell,
+    direction: usize,
 }
 
 impl Compartment {
-    const START: Cell = Cell(0);
+    const SHELTER: Cell = Cell(0);
 
     fn explore(tiles: &[u8], stride: usize, robot: usize) -> Self {
-        let mut local = HashMap::from([(robot, Self::START)]);
+        let mut local = vec![None; tiles.len()];
+        local[robot] = Some(Cell(0));
         let mut cells = vec![robot];
         let mut exits = Vec::new();
         let mut shelters = Vec::new();
@@ -52,7 +58,7 @@ impl Compartment {
                     if tiles[next] == CRYSTAL {
                         return here;
                     }
-                    *local.entry(next).or_insert_with(|| {
+                    *local[next].get_or_insert_with(|| {
                         cells.push(next);
                         Cell::new(cells.len() - 1)
                     })
@@ -62,67 +68,86 @@ impl Compartment {
         let [shelter] = shelters[..] else {
             panic!("the robot at {robot} does not have exactly one shelter");
         };
-        let mut to_shelter = vec![UNREACHABLE; exits.len()];
-        to_shelter[shelter.index()] = 0;
-        let mut queue = VecDeque::from([shelter]);
-        while let Some(cell) = queue.pop_front() {
-            for next in exits[cell.index()] {
-                if to_shelter[next.index()] == UNREACHABLE {
-                    to_shelter[next.index()] = to_shelter[cell.index()] + 1;
-                    queue.push_back(next);
+        let passages: usize = (0..)
+            .map(Cell)
+            .zip(&exits)
+            .map(|(cell, exits)| exits.iter().filter(|&&exit| exit != cell).count())
+            .sum();
+        assert_eq!(
+            passages,
+            2 * (exits.len() - 1),
+            "the robot at {robot} is not in a tree maze"
+        );
+        Self::from_shelter(&exits, shelter)
+    }
+
+    fn from_shelter(found: &[[Cell; DIRECTIONS]], shelter: Cell) -> Self {
+        let mut renamed = vec![None; found.len()];
+        renamed[shelter.index()] = Some(Self::SHELTER);
+        let mut order = vec![shelter];
+        let mut climbs = vec![Climb {
+            parent: Self::SHELTER,
+            direction: DIRECTIONS,
+        }];
+        let mut to_shelter = vec![0];
+        let mut head = 0;
+        while let Some(&cell) = order.get(head) {
+            for (direction, next) in found[cell.index()].into_iter().enumerate() {
+                if renamed[next.index()].is_none() {
+                    renamed[next.index()] = Some(Cell::new(order.len()));
+                    order.push(next);
+                    climbs.push(Climb {
+                        parent: Cell::new(head),
+                        direction: direction ^ 1,
+                    });
+                    to_shelter.push(to_shelter[head] + 1);
                 }
             }
+            head += 1;
         }
+        let rename = |cell: Cell| renamed[cell.index()].expect("every cell reaches the shelter");
         Self {
-            exits,
+            exits: order
+                .iter()
+                .map(|cell| found[cell.index()].map(rename))
+                .collect(),
+            climbs,
             to_shelter,
-            shelter,
+            start: rename(Cell(0)),
         }
     }
 
     fn size(&self) -> usize {
         self.exits.len()
     }
-
-    fn entrances(&self) -> [Vec<Vec<Cell>>; DIRECTIONS] {
-        std::array::from_fn(|direction| {
-            let mut entrances = vec![Vec::new(); self.size()];
-            for (cell, exits) in (0..).map(Cell).zip(&self.exits) {
-                entrances[exits[direction].index()].push(cell);
-            }
-            entrances
-        })
-    }
 }
 
-struct PairDistances {
+struct PairBound {
     first: usize,
     second: usize,
     width: usize,
     steps: Vec<u16>,
 }
 
-impl PairDistances {
+impl PairBound {
     fn between(compartments: &[Compartment], first: usize, second: usize) -> Self {
         let (a, b) = (&compartments[first], &compartments[second]);
         let width = b.size();
-        let (into_a, into_b) = (a.entrances(), b.entrances());
-        let mut steps = vec![UNREACHABLE; a.size() * width];
-        steps[a.shelter.index() * width + b.shelter.index()] = 0;
-        let mut queue = VecDeque::from([(a.shelter.index(), b.shelter.index())]);
-        while let Some((x, y)) = queue.pop_front() {
-            let next = steps[x * width + y] + 1;
-            for (entrances_a, entrances_b) in into_a.iter().zip(&into_b) {
-                for &from_x in &entrances_a[x] {
-                    for &from_y in &entrances_b[y] {
-                        let (x, y) = (from_x.index(), from_y.index());
-                        let state = x * width + y;
-                        if steps[state] == UNREACHABLE {
-                            steps[state] = next;
-                            queue.push_back((x, y));
-                        }
-                    }
-                }
+        let mut steps = vec![0; a.size() * width];
+        steps[..width].copy_from_slice(&b.to_shelter);
+        for (row, climb) in a.climbs.iter().enumerate().skip(1) {
+            let (done, rest) = steps.split_at_mut(row * width);
+            let above = &done[climb.parent.index() * width..][..width];
+            let here = &mut rest[..width];
+            here[0] = a.to_shelter[row];
+            for (column, other) in b.climbs.iter().enumerate().skip(1) {
+                let parent = other.parent.index();
+                let via = if other.direction == climb.direction {
+                    above[parent]
+                } else {
+                    above[column].min(here[parent])
+                };
+                here[column] = via + 1;
             }
         }
         Self {
@@ -234,7 +259,7 @@ impl Region {
     fn separate_instructions(&self) -> usize {
         self.compartments
             .iter()
-            .map(|compartment| usize::from(compartment.to_shelter[Compartment::START.index()]))
+            .map(|compartment| usize::from(compartment.to_shelter[compartment.start.index()]))
             .sum()
     }
 
@@ -258,13 +283,9 @@ impl Region {
 
     fn broadcast_instructions(&self) -> usize {
         let count = self.compartments.len();
-        let pairs: Vec<PairDistances> = (0..count)
+        let pairs: Vec<PairBound> = (0..count)
             .flat_map(|first| (first + 1..count).map(move |second| (first, second)))
-            .filter(|&(first, second)| {
-                self.compartments[first].size() * self.compartments[second].size()
-                    <= PAIR_TABLE_LIMIT
-            })
-            .map(|(first, second)| PairDistances::between(&self.compartments, first, second))
+            .map(|(first, second)| PairBound::between(&self.compartments, first, second))
             .collect();
         let lower_bound = |robots: &[Cell]| {
             let alone = robots
@@ -277,7 +298,7 @@ impl Region {
         let states = self.compartments.iter().map(|c| c.size() as u64).product();
         let mut best = Steps::new(states);
         let mut frontier = Frontier::default();
-        let start = vec![Compartment::START; count];
+        let start: Vec<Cell> = self.compartments.iter().map(|c| c.start).collect();
         let start_state = self.pack(&start);
         best.improve(start_state, 0);
         frontier.push(lower_bound(&start) as usize, start_state, 0);
@@ -286,10 +307,10 @@ impl Region {
             if best.get(state) < sent {
                 continue;
             }
-            self.unpack(state, &mut robots);
-            if lower_bound(&robots) == 0 {
+            if state == 0 {
                 return sent as usize;
             }
+            self.unpack(state, &mut robots);
             for direction in 0..DIRECTIONS {
                 moved.clear();
                 moved.extend(
@@ -300,7 +321,7 @@ impl Region {
                 );
                 let remaining = lower_bound(&moved);
                 let next = self.pack(&moved);
-                if remaining != UNREACHABLE && best.improve(next, sent + 1) {
+                if best.improve(next, sent + 1) {
                     frontier.push((sent + 1 + remaining) as usize, next, sent + 1);
                 }
             }

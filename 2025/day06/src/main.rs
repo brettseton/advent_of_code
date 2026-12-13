@@ -8,130 +8,103 @@ enum Operation {
 }
 
 impl Operation {
-    fn apply(&self, numbers: &[i64]) -> i64 {
+    fn apply(&self, numbers: impl Iterator<Item = i64>) -> i64 {
         match self {
-            Operation::Add => numbers.iter().sum(),
-            Operation::Multiply => numbers.iter().product(),
+            Operation::Add => numbers.sum(),
+            Operation::Multiply => numbers.product(),
         }
     }
 }
 
 trait NumberParser {
-    fn extract_numbers(&self, grid: &[Vec<char>]) -> Vec<i64>;
+    fn extract_numbers<'a>(
+        &self,
+        rows: &'a [&'a [u8]],
+        start: usize,
+        end: usize,
+    ) -> impl Iterator<Item = i64> + 'a;
 }
 
 #[derive(Clone, Copy)]
 struct RowParser;
 impl NumberParser for RowParser {
-    fn extract_numbers(&self, grid: &[Vec<char>]) -> Vec<i64> {
-        grid.iter()
-            .filter_map(|row| {
-                let s: String = row.iter().collect();
-                s.trim().parse().ok()
-            })
-            .collect()
+    fn extract_numbers<'a>(
+        &self,
+        rows: &'a [&'a [u8]],
+        start: usize,
+        end: usize,
+    ) -> impl Iterator<Item = i64> + 'a {
+        rows.iter().filter_map(move |row| {
+            let cells = row.get(start..end.min(row.len())).unwrap_or(&[]);
+            std::str::from_utf8(cells).ok()?.trim().parse().ok()
+        })
     }
 }
 
 #[derive(Clone, Copy)]
 struct ColumnParser;
 impl NumberParser for ColumnParser {
-    fn extract_numbers(&self, grid: &[Vec<char>]) -> Vec<i64> {
-        if grid.is_empty() {
-            return Vec::new();
-        }
-
-        let width = grid[0].len();
-        (0..width)
-            .rev()
-            .filter_map(|x| {
-                let s: String = grid
-                    .iter()
-                    .filter_map(|row| row.get(x).filter(|c| c.is_ascii_digit()))
-                    .collect();
-                if s.is_empty() { None } else { s.parse().ok() }
-            })
-            .collect()
+    fn extract_numbers<'a>(
+        &self,
+        rows: &'a [&'a [u8]],
+        start: usize,
+        end: usize,
+    ) -> impl Iterator<Item = i64> + 'a {
+        (start..end).rev().filter_map(move |x| {
+            rows.iter()
+                .filter_map(|row| row.get(x).filter(|c| c.is_ascii_digit()))
+                .fold(None, |number, &c| {
+                    Some(number.unwrap_or(0) * 10 + i64::from(c - b'0'))
+                })
+        })
     }
 }
 
 struct Problem {
-    grid: Vec<Vec<char>>,
-    op: Option<Operation>,
+    start: usize,
+    end: usize,
+    op: Operation,
 }
 
-impl Problem {
-    fn solve<P: NumberParser>(&self, parser: P) -> i64 {
-        if let Some(op) = self.op {
-            let numbers = parser.extract_numbers(&self.grid);
-            op.apply(&numbers)
-        } else {
-            0
-        }
-    }
+struct Worksheet<'a> {
+    rows: Vec<&'a [u8]>,
+    problems: Vec<Problem>,
 }
 
-struct Worksheet(Vec<Problem>);
+impl<'a> Worksheet<'a> {
+    fn parse(input: &'a str) -> Self {
+        let rows: Vec<&[u8]> = input.lines().map(str::as_bytes).collect();
+        let max_len = rows.iter().map(|r| r.len()).max().unwrap_or(0);
+        let mut problems: Vec<Problem> = Vec::new();
 
-impl Worksheet {
-    fn parse(input: &str) -> Self {
-        let grid: Vec<Vec<char>> = input.lines().map(|l| l.chars().collect()).collect();
-        if grid.is_empty() {
-            return Self(Vec::new());
-        }
-        let max_len = grid.iter().map(|r| r.len()).max().unwrap_or(0);
-
-        let last_row = grid.last().unwrap();
-        let split_indices: Vec<usize> = last_row
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &c)| if c == '+' || c == '*' { Some(i) } else { None })
-            .collect();
-
-        if split_indices.is_empty() || split_indices[0] != 0 {
-            return Self(Vec::new());
-        }
-
-        let mut problems = Vec::new();
-
-        for i in 0..split_indices.len() {
-            let start = split_indices[i];
-            let end = if i + 1 < split_indices.len() {
-                split_indices[i + 1]
-            } else {
-                max_len
+        for (i, &c) in rows.last().copied().unwrap_or(&[]).iter().enumerate() {
+            let op = match c {
+                b'+' => Operation::Add,
+                b'*' => Operation::Multiply,
+                _ => continue,
             };
-
-            if start >= max_len {
-                continue;
+            if let Some(previous) = problems.last_mut() {
+                previous.end = i;
+            } else if i != 0 {
+                break;
             }
-
-            let mut prob_grid = Vec::with_capacity(grid.len());
-            for row in &grid {
-                let mut sub_row = Vec::with_capacity(end - start);
-                for x in start..end {
-                    sub_row.push(*row.get(x).unwrap_or(&' '));
-                }
-                prob_grid.push(sub_row);
-            }
-
-            let op = match grid.last().and_then(|row| row.get(start)) {
-                Some('+') => Some(Operation::Add),
-                Some('*') => Some(Operation::Multiply),
-                _ => None,
-            };
-
             problems.push(Problem {
-                grid: prob_grid,
+                start: i,
+                end: max_len,
                 op,
             });
         }
 
-        Self(problems)
+        Self { rows, problems }
     }
 
-    fn solve<P: NumberParser + Copy>(&self, parser: P) -> i64 {
-        self.0.iter().map(|p| p.solve(parser)).sum()
+    fn solve<P: NumberParser>(&self, parser: P) -> i64 {
+        self.problems
+            .iter()
+            .map(|p| {
+                p.op.apply(parser.extract_numbers(&self.rows, p.start, p.end))
+            })
+            .sum()
     }
 }
 

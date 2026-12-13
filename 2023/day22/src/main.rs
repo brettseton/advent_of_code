@@ -1,4 +1,4 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -48,14 +48,14 @@ struct Point3D {
 
 impl Point3D {
     fn parse(input: &str) -> Self {
-        let coords: Vec<&str> = input.split(',').collect();
-        assert_eq!(coords.len(), 3, "bad point {input:?}");
-
-        Self {
-            x: coords[0].trim().parse().unwrap(),
-            y: coords[1].trim().parse().unwrap(),
-            z: coords[2].trim().parse().unwrap(),
-        }
+        let mut coords = input.split(',').map(|c| c.trim().parse().unwrap());
+        let point = Self {
+            x: coords.next().unwrap(),
+            y: coords.next().unwrap(),
+            z: coords.next().unwrap(),
+        };
+        assert!(coords.next().is_none(), "bad point {input:?}");
+        point
     }
 }
 
@@ -77,12 +77,12 @@ impl BrickStack {
         let max_x = bricks.iter().map(|b| *b.x_range().end()).max().unwrap_or(0);
         let max_y = bricks.iter().map(|b| *b.y_range().end()).max().unwrap_or(0);
 
-        let mut height_map = vec![vec![(0, None); max_x + 1]; max_y + 1];
-        let mut supported_by: Vec<HashSet<usize>> = vec![HashSet::new(); bricks.len()];
-        let mut supports: Vec<HashSet<usize>> = vec![HashSet::new(); bricks.len()];
+        let width = max_x + 1;
+        let mut height_map = vec![(0, None); width * (max_y + 1)];
+        let mut supported_by_edges: Vec<usize> = Vec::with_capacity(bricks.len() * 2);
+        let mut supported_by_start: Vec<usize> = Vec::with_capacity(bricks.len() + 1);
 
-        for i in 0..bricks.len() {
-            let b = &bricks[i];
+        for (i, b) in bricks.iter().enumerate() {
             let x_range = b.x_range();
             let y_range = b.y_range();
             let height = b.height();
@@ -90,46 +90,69 @@ impl BrickStack {
             let mut max_h = 0;
             for y in y_range.clone() {
                 for x in x_range.clone() {
-                    max_h = max_h.max(height_map[y][x].0);
+                    max_h = max_h.max(height_map[y * width + x].0);
                 }
             }
 
             let new_top_h = max_h + height;
+            let edges_start = supported_by_edges.len();
+            supported_by_start.push(edges_start);
             for y in y_range {
                 for x in x_range.clone() {
-                    if let (h, Some(prev_idx)) = height_map[y][x]
+                    if let (h, Some(prev_idx)) = height_map[y * width + x]
                         && h == max_h
+                        && !supported_by_edges[edges_start..].contains(&prev_idx)
                     {
-                        supported_by[i].insert(prev_idx);
-                        supports[prev_idx].insert(i);
+                        supported_by_edges.push(prev_idx);
                     }
-                    height_map[y][x] = (new_top_h, Some(i));
+                    height_map[y * width + x] = (new_top_h, Some(i));
                 }
             }
         }
 
+        supported_by_start.push(supported_by_edges.len());
+        let supported_by_len = |i: usize| supported_by_start[i + 1] - supported_by_start[i];
+
+        let mut supports_start = vec![0; bricks.len() + 1];
+        for &prev_idx in &supported_by_edges {
+            supports_start[prev_idx + 1] += 1;
+        }
+        for i in 0..bricks.len() {
+            supports_start[i + 1] += supports_start[i];
+        }
+        let mut supports_edges = vec![0; supported_by_edges.len()];
+        let mut fill = supports_start.clone();
+        for i in 0..bricks.len() {
+            for &prev_idx in &supported_by_edges[supported_by_start[i]..supported_by_start[i + 1]] {
+                supports_edges[fill[prev_idx]] = i;
+                fill[prev_idx] += 1;
+            }
+        }
+        let supports = |i: usize| &supports_edges[supports_start[i]..supports_start[i + 1]];
+
         let mut can_disintegrate_count = 0;
-        for support in supports.iter().take(bricks.len()) {
-            if support
+        for i in 0..bricks.len() {
+            if supports(i)
                 .iter()
-                .all(|&supported_idx| supported_by[supported_idx].len() > 1)
+                .all(|&supported_idx| supported_by_len(supported_idx) > 1)
             {
                 can_disintegrate_count += 1;
             }
         }
 
         let mut fallen_sum = 0;
+        let mut q = VecDeque::new();
+        let mut removed_supports = vec![0; bricks.len()];
         for i in 0..bricks.len() {
-            let mut q = VecDeque::new();
             q.push_back(i);
 
-            let mut removed_supports = vec![0; bricks.len()];
+            removed_supports.fill(0);
             let mut fallen_count = 0;
 
             while let Some(curr) = q.pop_front() {
-                for &next in &supports[curr] {
+                for &next in supports(curr) {
                     removed_supports[next] += 1;
-                    if removed_supports[next] == supported_by[next].len() {
+                    if removed_supports[next] == supported_by_len(next) {
                         fallen_count += 1;
                         q.push_back(next);
                     }

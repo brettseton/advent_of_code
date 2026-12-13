@@ -12,26 +12,26 @@ const DIRECTIONS: [(i32, i32); 8] = [
     (1, -1),
 ];
 
-const X_PATTERNS: [[(i32, i32, char); 4]; 4] = [
-    [(-1, -1, 'M'), (1, 1, 'S'), (1, -1, 'M'), (-1, 1, 'S')],
-    [(-1, -1, 'M'), (1, 1, 'S'), (1, -1, 'S'), (-1, 1, 'M')],
-    [(-1, -1, 'S'), (1, 1, 'M'), (1, -1, 'M'), (-1, 1, 'S')],
-    [(-1, -1, 'S'), (1, 1, 'M'), (1, -1, 'S'), (-1, 1, 'M')],
+const X_PATTERNS: [[(i32, i32, u8); 4]; 4] = [
+    [(-1, -1, b'M'), (1, 1, b'S'), (1, -1, b'M'), (-1, 1, b'S')],
+    [(-1, -1, b'M'), (1, 1, b'S'), (1, -1, b'S'), (-1, 1, b'M')],
+    [(-1, -1, b'S'), (1, 1, b'M'), (1, -1, b'M'), (-1, 1, b'S')],
+    [(-1, -1, b'S'), (1, 1, b'M'), (1, -1, b'S'), (-1, 1, b'M')],
 ];
 
-struct WordSearch {
-    grid: Vec<Vec<char>>,
+struct WordSearch<'a> {
+    grid: Vec<&'a [u8]>,
 }
 
-impl WordSearch {
-    fn parse(input: &str) -> Self {
+impl<'a> WordSearch<'a> {
+    fn parse(input: &'a str) -> Self {
         Self {
-            grid: input.lines().map(|line| line.chars().collect()).collect(),
+            grid: input.lines().map(str::as_bytes).collect(),
         }
     }
 
     fn check_direction(&self, row: i32, col: i32, dx: i32, dy: i32) -> bool {
-        let target = "XMAS".chars().collect::<Vec<char>>();
+        const TARGET: &[u8; 4] = b"XMAS";
         let rows = self.grid.len() as i32;
         let cols = self.grid[0].len() as i32;
 
@@ -43,7 +43,7 @@ impl WordSearch {
                 return false;
             }
 
-            if self.grid[new_row as usize][new_col as usize] != target[i as usize] {
+            if self.grid[new_row as usize][new_col as usize] != TARGET[i as usize] {
                 return false;
             }
         }
@@ -58,7 +58,7 @@ impl WordSearch {
             return false;
         }
 
-        if self.grid[row as usize][col as usize] != 'A' {
+        if self.grid[row as usize][col as usize] != b'A' {
             return false;
         }
 

@@ -1,68 +1,61 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-struct Oasis(Vec<Vec<i32>>);
+struct Oasis<'a>(&'a str);
 
-impl Oasis {
-    fn parse(input: &str) -> Self {
-        Self(
-            input
-                .lines()
-                .map(|line| {
-                    line.split_whitespace()
-                        .map(|x| x.parse::<i32>().expect("not an int?"))
-                        .collect()
-                })
-                .collect(),
-        )
+impl<'a> Oasis<'a> {
+    fn parse(input: &'a str) -> Self {
+        Self(input)
     }
 
     fn predictions(&self) -> i32 {
-        self.0.iter().map(|report| Self::prediction(report)).sum()
+        self.extrapolate(Self::prediction)
     }
 
     fn left_predictions(&self) -> i32 {
+        self.extrapolate(Self::left_prediction)
+    }
+
+    fn extrapolate(&self, predict: fn(&mut Vec<i32>) -> i32) -> i32 {
+        let mut report = Vec::new();
         self.0
-            .iter()
-            .map(|report| Self::left_prediction(report))
+            .lines()
+            .map(|line| {
+                report.clear();
+                report.extend(
+                    line.split_whitespace()
+                        .map(|x| x.parse::<i32>().expect("not an int?")),
+                );
+                predict(&mut report)
+            })
             .sum()
     }
 
-    fn prediction(report: &[i32]) -> i32 {
-        let pyramid = Self::pyramid(report);
-        let sum: i32 = pyramid
-            .iter()
-            .map(|x| x.last().expect("has elements"))
-            .sum();
-        report.last().expect("has elements") + sum
-    }
-
-    fn left_prediction(report: &[i32]) -> i32 {
-        let pyramid = Self::pyramid(report);
-        let sum = pyramid
-            .iter()
-            .rev()
-            .fold(0, |acc, e| e.first().expect("has element") - acc);
-        report.first().expect("has elements") - sum
-    }
-
-    fn pyramid(report: &[i32]) -> Vec<Vec<i32>> {
-        let mut pyramid: Vec<Vec<i32>> = Vec::new();
-
-        let mut current_line: &[i32] = report;
-
-        while !current_line.iter().all(|x| *x == 0) {
-            let mut line = Vec::new();
-            for window in current_line.windows(2) {
-                let left = window[0];
-                let right = window[1];
-                line.push(right - left);
-            }
-            pyramid.push(line.clone());
-            current_line = pyramid.last().expect("line exists");
+    fn difference(report: &mut Vec<i32>) {
+        for i in 1..report.len() {
+            report[i - 1] = report[i] - report[i - 1];
         }
+        report.pop();
+    }
 
-        pyramid
+    fn prediction(report: &mut Vec<i32>) -> i32 {
+        let mut total = *report.last().expect("has elements");
+        while report.iter().any(|x| *x != 0) {
+            Self::difference(report);
+            total += report.last().expect("line exists");
+        }
+        total
+    }
+
+    fn left_prediction(report: &mut Vec<i32>) -> i32 {
+        let mut total = *report.first().expect("has elements");
+        let mut sign = -1;
+        while report.iter().any(|x| *x != 0) {
+            Self::difference(report);
+            total += sign * report.first().expect("line exists");
+            sign = -sign;
+        }
+        total
     }
 }
 
