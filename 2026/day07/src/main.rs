@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::borrow::Cow;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -130,68 +131,43 @@ impl Div for Ratio {
 
 #[derive(Clone, Debug)]
 struct Linear {
-    terms: Vec<(usize, Ratio)>,
+    terms: BTreeMap<usize, Ratio>,
     constant: [Ratio; 2],
 }
 
 impl Linear {
     fn name(id: usize) -> Self {
         Self {
-            terms: vec![(id, Ratio::ONE)],
+            terms: BTreeMap::from([(id, Ratio::ONE)]),
             constant: [Ratio::ZERO; 2],
         }
     }
 
     fn coefficient(&self, id: usize) -> Ratio {
-        self.terms
-            .binary_search_by_key(&id, |&(term, _)| term)
-            .map_or(Ratio::ZERO, |at| self.terms[at].1)
+        self.terms.get(&id).copied().unwrap_or(Ratio::ZERO)
     }
 
     fn add_scaled(&mut self, other: &Self, factor: Ratio) {
-        let mut merged = Vec::with_capacity(self.terms.len() + other.terms.len());
-        let (mut mine, mut theirs) = (self.terms.iter().peekable(), other.terms.iter().peekable());
-        loop {
-            let next = match (mine.peek(), theirs.peek()) {
-                (Some(&&(a, x)), Some(&&(b, y))) if a == b => {
-                    mine.next();
-                    theirs.next();
-                    (a, x + y * factor)
-                }
-                (Some(&&(a, x)), Some(&&(b, _))) if a < b => {
-                    mine.next();
-                    (a, x)
-                }
-                (_, Some(&&(b, y))) => {
-                    theirs.next();
-                    (b, y * factor)
-                }
-                (Some(&&(a, x)), None) => {
-                    mine.next();
-                    (a, x)
-                }
-                (None, None) => break,
-            };
-            if next.1 != Ratio::ZERO {
-                merged.push(next);
+        for (&id, &coefficient) in &other.terms {
+            let sum = self.coefficient(id) + coefficient * factor;
+            if sum == Ratio::ZERO {
+                self.terms.remove(&id);
+            } else {
+                self.terms.insert(id, sum);
             }
         }
-        self.terms = merged;
         for (mine, theirs) in self.constant.iter_mut().zip(other.constant) {
             *mine = *mine + theirs * factor;
         }
     }
 
     fn substitute(&mut self, id: usize, value: &Self) {
-        let coefficient = self.coefficient(id);
-        if coefficient != Ratio::ZERO {
-            self.terms.retain(|&(term, _)| term != id);
+        if let Some(coefficient) = self.terms.remove(&id) {
             self.add_scaled(value, coefficient);
         }
     }
 }
 
-/// Gaussian elimination one equation at a time, so a name is known as soon as the rules pin it down.
 struct LinearSystem {
     solved: Vec<Option<Linear>>,
     used_by: Vec<Vec<usize>>,
@@ -205,19 +181,21 @@ impl LinearSystem {
         }
     }
 
-    fn expand(&self, id: usize) -> Linear {
-        self.solved[id].clone().unwrap_or_else(|| Linear::name(id))
+    fn expand(&self, id: usize) -> Cow<'_, Linear> {
+        self.solved[id]
+            .as_ref()
+            .map_or_else(|| Cow::Owned(Linear::name(id)), Cow::Borrowed)
     }
 
     fn add(&mut self, terms: &[(usize, i64)], rhs: Point) {
         let mut residual = Linear {
-            terms: Vec::new(),
+            terms: BTreeMap::new(),
             constant: [-Ratio::from(rhs.x), -Ratio::from(rhs.y)],
         };
         for &(id, coefficient) in terms {
             residual.add_scaled(&self.expand(id), Ratio::from(coefficient));
         }
-        let Some(&(pivot, coefficient)) = residual.terms.first() else {
+        let Some((pivot, coefficient)) = residual.terms.pop_first() else {
             assert_eq!(
                 residual.constant,
                 [Ratio::ZERO; 2],
@@ -225,9 +203,8 @@ impl LinearSystem {
             );
             return;
         };
-        residual.terms.remove(0);
         let mut value = Linear {
-            terms: Vec::new(),
+            terms: BTreeMap::new(),
             constant: [Ratio::ZERO; 2],
         };
         value.add_scaled(&residual, -Ratio::ONE / coefficient);
@@ -236,11 +213,11 @@ impl LinearSystem {
                 .as_mut()
                 .expect("only solved names use others")
                 .substitute(pivot, &value);
-            for &(term, _) in &value.terms {
+            for &term in value.terms.keys() {
                 self.used_by[term].push(user);
             }
         }
-        for &(term, _) in &value.terms {
+        for &term in value.terms.keys() {
             self.used_by[term].push(pivot);
         }
         self.solved[pivot] = Some(value);

@@ -78,6 +78,14 @@ impl Shape {
         a.bit() | b.bit()
     }
 
+    fn wire(self, direction: Direction) -> Wire {
+        if self.sides() & direction.bit() != 0 {
+            Wire::Connected
+        } else {
+            Wire::Cut
+        }
+    }
+
     fn print_time(self) -> u64 {
         match self {
             Self::Vertical => 2,
@@ -141,7 +149,7 @@ impl Board {
         let mut wiring = Wiring::new(self, rule);
         for &(cell, shape) in &self.given {
             for direction in Direction::ALL {
-                wiring.set(cell, direction, shape.sides() & direction.bit() != 0);
+                wiring.set(cell, direction, shape.wire(direction));
             }
         }
         wiring.settle();
@@ -161,10 +169,35 @@ enum Rule {
     SingleLoop,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wire {
+    Connected,
+    Cut,
+}
+
 #[derive(Clone, Copy, Default)]
 struct Sides {
     on: u8,
     off: u8,
+}
+
+impl Sides {
+    fn wire(self, direction: Direction) -> Option<Wire> {
+        if self.on & direction.bit() != 0 {
+            Some(Wire::Connected)
+        } else if self.off & direction.bit() != 0 {
+            Some(Wire::Cut)
+        } else {
+            None
+        }
+    }
+
+    fn mark(&mut self, direction: Direction, wire: Wire) {
+        match wire {
+            Wire::Connected => self.on |= direction.bit(),
+            Wire::Cut => self.off |= direction.bit(),
+        }
+    }
 }
 
 struct Paths {
@@ -225,33 +258,22 @@ impl<'a> Wiring<'a> {
         }
     }
 
-    fn set(&mut self, cell: usize, direction: Direction, on: bool) {
-        let known = self.sides[cell];
-        if (known.on | known.off) & direction.bit() != 0 {
-            assert_eq!(
-                known.on & direction.bit() != 0,
-                on,
-                "conflicting wiring at {cell}"
-            );
+    fn set(&mut self, cell: usize, direction: Direction, wire: Wire) {
+        if let Some(known) = self.sides[cell].wire(direction) {
+            assert_eq!(known, wire, "conflicting wiring at {cell}");
             return;
         }
         let next = self.board.neighbour(cell, direction);
-        let (here, there) = (direction.bit(), direction.opposite().bit());
-        if on {
-            self.sides[cell].on |= here;
-            self.sides[next].on |= there;
-        } else {
-            self.sides[cell].off |= here;
-            self.sides[next].off |= there;
-        }
+        self.sides[cell].mark(direction, wire);
+        self.sides[next].mark(direction.opposite(), wire);
         self.pending.extend([cell, next]);
-        let ends = match (&mut self.paths, on) {
-            (Some(paths), true) => paths.link(cell, next),
-            _ => None,
+        let ends = match (&mut self.paths, wire) {
+            (Some(paths), Wire::Connected) => paths.link(cell, next),
+            (Some(_), Wire::Cut) | (None, _) => None,
         };
         if let Some((a, b)) = ends {
             if let Some(direction) = self.board.direction_between(a, b) {
-                self.set(a, direction, false);
+                self.set(a, direction, Wire::Cut);
             }
         }
     }
@@ -270,10 +292,14 @@ impl<'a> Wiring<'a> {
             if unknown == 0 || (on.count_ones() < 2 && off.count_ones() < 2) {
                 continue;
             }
-            let connect = off.count_ones() == 2;
+            let wire = if off.count_ones() == 2 {
+                Wire::Connected
+            } else {
+                Wire::Cut
+            };
             for direction in Direction::ALL {
                 if unknown & direction.bit() != 0 {
-                    self.set(cell, direction, connect);
+                    self.set(cell, direction, wire);
                 }
             }
         }

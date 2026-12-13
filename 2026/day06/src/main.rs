@@ -6,19 +6,45 @@ const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 const CORNER_WIRES: u8 = 2;
 const MAX_WIRES: usize = 4;
 const UNREACHED: u16 = u16::MAX;
-const NO_LIGHT: u16 = u16::MAX;
-const PART2_ANCHORS: [(usize, Point); 3] = [
-    (1, Point::new(47, 30)),
-    (2, Point::new(29, 59)),
-    (3, Point::new(56, 35)),
+const NO_LIGHT: LightId = LightId(u16::MAX);
+const PART2_ANCHORS: [(LightId, Point); 3] = [
+    (LightId(1), Point::new(47, 30)),
+    (LightId(2), Point::new(29, 59)),
+    (LightId(3), Point::new(56, 35)),
 ];
-const PART2_LIGHT: usize = 2026;
-const EXAMPLE_ANCHORS: [(usize, Point); 3] = [
-    (1, Point::new(11, 20)),
-    (2, Point::new(10, 22)),
-    (3, Point::new(12, 20)),
+const PART2_LIGHT: LightId = LightId(2026);
+const EXAMPLE_ANCHORS: [(LightId, Point); 3] = [
+    (LightId(1), Point::new(11, 20)),
+    (LightId(2), Point::new(10, 22)),
+    (LightId(3), Point::new(12, 20)),
 ];
-const EXAMPLE_LIGHT: usize = 7;
+const EXAMPLE_LIGHT: LightId = LightId(7);
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct LightId(u16);
+
+impl LightId {
+    const COUNT: usize = NO_LIGHT.0 as usize;
+
+    fn new(index: usize) -> Self {
+        assert!(
+            index < Self::COUNT,
+            "light ids must be below {}",
+            Self::COUNT
+        );
+        Self(index as u16)
+    }
+
+    fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
+impl fmt::Display for LightId {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Cell {
@@ -47,7 +73,7 @@ impl fmt::Display for Point {
 #[derive(Clone, Copy)]
 struct Light {
     wire_count: u8,
-    neighbours: [u16; MAX_WIRES],
+    neighbours: [LightId; MAX_WIRES],
 }
 
 impl Default for Light {
@@ -60,7 +86,7 @@ impl Default for Light {
 }
 
 impl Light {
-    fn neighbours(&self) -> &[u16] {
+    fn neighbours(&self) -> &[LightId] {
         &self.neighbours[..usize::from(self.wire_count)]
     }
 }
@@ -110,18 +136,18 @@ impl Wiring {
     }
 
     fn connect(&mut self, a: usize, b: usize) {
-        let needed = a.max(b) + 1;
+        let (a, b) = (LightId::new(a), LightId::new(b));
+        let needed = a.max(b).index() + 1;
         if self.lights.len() < needed {
-            let grown = needed.max(self.lights.len() * 2);
+            let grown = needed.max(self.lights.len() * 2).min(LightId::COUNT);
             self.lights.resize(grown, Light::default());
         }
-        let id = |light: usize| u16::try_from(light).expect("light ids fit in u16");
-        self.wire(a, id(b));
-        self.wire(b, id(a));
+        self.wire(a, b);
+        self.wire(b, a);
     }
 
-    fn wire(&mut self, from: usize, to: u16) {
-        let light = &mut self.lights[from];
+    fn wire(&mut self, from: LightId, to: LightId) {
+        let light = &mut self.lights[from.index()];
         if light.neighbours.contains(&to) {
             return;
         }
@@ -134,17 +160,16 @@ impl Wiring {
         light.wire_count += 1;
     }
 
-    fn steps_from(&self, start: usize) -> Vec<u16> {
+    fn steps_from(&self, start: LightId) -> Vec<u16> {
         let mut steps = vec![UNREACHED; self.lights.len()];
-        steps[start] = 0;
+        steps[start.index()] = 0;
         let mut queue = vec![start];
         let mut next = 0;
         while let Some(&light) = queue.get(next) {
             next += 1;
-            for &neighbour in self.lights[light].neighbours() {
-                let neighbour = usize::from(neighbour);
-                if steps[neighbour] == UNREACHED {
-                    steps[neighbour] = steps[light] + 1;
+            for &neighbour in self.lights[light.index()].neighbours() {
+                if steps[neighbour.index()] == UNREACHED {
+                    steps[neighbour.index()] = steps[light.index()] + 1;
                     queue.push(neighbour);
                 }
             }
@@ -155,14 +180,18 @@ impl Wiring {
     /// With `origin` at (0, 0) and `along` at (0, span), a light at (row, col) is
     /// `row + col` steps from `origin` and `row + span - col` steps from `along`.
     fn layout(&self) -> Layout {
-        let corners: Vec<usize> = (0..self.lights.len())
-            .filter(|&light| self.lights[light].wire_count == CORNER_WIRES)
+        let corners: Vec<LightId> = (0..self.lights.len())
+            .filter(|&index| self.lights[index].wire_count == CORNER_WIRES)
+            .map(LightId::new)
             .collect();
-        assert_eq!(corners.len(), 4, "a square grid has four corners");
-        let from_origin = self.steps_from(corners[0]);
-        let (span, along) = corners[1..]
+        let [origin, others @ ..]: [LightId; 4] =
+            corners.try_into().unwrap_or_else(|corners: Vec<_>| {
+                panic!("a square grid has four corners, not {}", corners.len())
+            });
+        let from_origin = self.steps_from(origin);
+        let (span, along) = others
             .iter()
-            .map(|&corner| (from_origin[corner], corner))
+            .map(|&corner| (from_origin[corner.index()], corner))
             .min()
             .expect("three other corners");
         assert_ne!(span, UNREACHED, "corners are wired together");
@@ -209,27 +238,31 @@ struct Layout {
 }
 
 impl Layout {
-    fn cell(&self, light: usize) -> Option<Cell> {
-        let a = *self.from_origin.get(light).filter(|&&a| a != UNREACHED)?;
-        let (a, b) = (i64::from(a), i64::from(self.from_along[light]));
+    fn cell(&self, light: LightId) -> Option<Cell> {
+        let a = *self
+            .from_origin
+            .get(light.index())
+            .filter(|&&a| a != UNREACHED)?;
+        let (a, b) = (i64::from(a), i64::from(self.from_along[light.index()]));
         Some(Cell {
             row: (a + b - self.span) / 2,
             col: (a - b + self.span) / 2,
         })
     }
 
-    fn cell_of(&self, light: usize) -> Cell {
+    fn cell_of(&self, light: LightId) -> Cell {
         self.cell(light)
             .unwrap_or_else(|| panic!("light {light} is not on the grid"))
     }
 
-    fn light_at(&self, cell: Cell) -> usize {
+    fn light_at(&self, cell: Cell) -> LightId {
         (0..self.from_origin.len())
+            .map(LightId::new)
             .find(|&light| self.cell(light) == Some(cell))
             .unwrap_or_else(|| panic!("no light at {cell:?}"))
     }
 
-    fn centre(&self) -> usize {
+    fn centre(&self) -> LightId {
         assert!(self.span % 2 == 0, "a grid with an even side has no centre");
         let middle = self.span / 2;
         self.light_at(Cell {
@@ -238,7 +271,7 @@ impl Layout {
         })
     }
 
-    fn placement(&self, anchors: &[(usize, Point); 3]) -> Placement {
+    fn placement(&self, anchors: &[(LightId, Point); 3]) -> Placement {
         let (first, at) = anchors[0];
         let fits: Vec<Placement> = Orientation::all()
             .map(|orientation| {
@@ -254,11 +287,16 @@ impl Layout {
                     .all(|&(light, at)| placement.locate(self.cell_of(light)) == at)
             })
             .collect();
-        assert_eq!(fits.len(), 1, "anchors must fix exactly one orientation");
-        fits[0]
+        let [placement] = fits[..] else {
+            panic!(
+                "anchors must fix exactly one orientation, not {}",
+                fits.len()
+            )
+        };
+        placement
     }
 
-    fn locate(&self, anchors: &[(usize, Point); 3], light: usize) -> Point {
+    fn locate(&self, anchors: &[(LightId, Point); 3], light: LightId) -> Point {
         self.placement(anchors).locate(self.cell_of(light))
     }
 }
@@ -306,7 +344,7 @@ impl Placement {
 }
 
 fn part1(input: &str) -> usize {
-    Wiring::parse(input).layout().centre()
+    Wiring::parse(input).layout().centre().index()
 }
 
 fn part2(input: &str) -> String {

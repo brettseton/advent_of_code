@@ -1,5 +1,3 @@
-use std::ops::RangeInclusive;
-
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
@@ -33,10 +31,7 @@ struct Forest {
 impl Forest {
     fn parse(input: &str) -> Self {
         let bytes = input.as_bytes();
-        let width = bytes
-            .iter()
-            .position(|&b| b == b'\n')
-            .unwrap_or(bytes.len());
+        let width = input.find('\n').unwrap_or(bytes.len());
         let height = (bytes.len() + 1) / (width + 1);
         assert!(
             width <= MAX_SIDE && height <= MAX_SIDE,
@@ -61,13 +56,11 @@ impl Forest {
         forest
     }
 
-    fn count_squares(&self, search: impl SquareSearch) -> usize {
+    fn count_squares(&self, rotation: Rotation) -> usize {
         self.trees
             .iter()
             .map(|&(row, col)| {
-                let max_drop = self.max_drop(row, col);
-                let drops = search.drops(max_drop);
-                (*drops.start()..=max_drop.min(*drops.end()))
+                (0..=rotation.largest_drop(self.max_drop(row, col)))
                     .map(|drop| self.squares_from(row, col, drop))
                     .sum::<usize>()
             })
@@ -92,51 +85,44 @@ impl Forest {
         col + self.height - 1 - row
     }
 
-    /// Counts from the one edge of each square that starts at its top-left tree and runs
-    /// `run > 0` right and `drop` down with the square clockwise of it, so each square counts once.
     fn squares_from(&self, row: usize, col: usize, drop: usize) -> usize {
         let edge_end = &self.rows[row + drop];
         let side = &self.columns[col - drop];
         let far = &self.diagonals[self.diagonal_index(row + drop, col - drop)];
         let max_run = (self.width - 1 - col).min(self.height - 1 - row - drop);
-        let mut found = 0;
-        let mut run = 1;
-        while run <= max_run {
-            let corners =
-                edge_end.window(col + run) & side.window(row + run) & far.window(row + drop + run);
-            found += corners.count_ones() as usize;
-            run += 64;
+        (1..=max_run)
+            .step_by(64)
+            .map(|run| {
+                let corners = edge_end.window(col + run)
+                    & side.window(row + run)
+                    & far.window(row + drop + run);
+                corners.count_ones() as usize
+            })
+            .sum()
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Rotation {
+    GridAligned,
+    Any,
+}
+
+impl Rotation {
+    fn largest_drop(self, max_drop: usize) -> usize {
+        match self {
+            Self::GridAligned => 0,
+            Self::Any => max_drop,
         }
-        found
-    }
-}
-
-trait SquareSearch {
-    fn drops(&self, max_drop: usize) -> RangeInclusive<usize>;
-}
-
-struct GridAligned;
-
-impl SquareSearch for GridAligned {
-    fn drops(&self, _max_drop: usize) -> RangeInclusive<usize> {
-        0..=0
-    }
-}
-
-struct AnyRotation;
-
-impl SquareSearch for AnyRotation {
-    fn drops(&self, max_drop: usize) -> RangeInclusive<usize> {
-        0..=max_drop
     }
 }
 
 fn part1(input: &str) -> usize {
-    Forest::parse(input).count_squares(GridAligned)
+    Forest::parse(input).count_squares(Rotation::GridAligned)
 }
 
 fn part2(input: &str) -> usize {
-    Forest::parse(input).count_squares(AnyRotation)
+    Forest::parse(input).count_squares(Rotation::Any)
 }
 
 fn main() {

@@ -24,10 +24,24 @@ impl Span {
         }
     }
 
-    fn clamp(self, low: i128, high: i128) -> Option<Self> {
+    fn at_most(high: i128) -> Self {
+        Self {
+            low: -UNBOUNDED,
+            high,
+        }
+    }
+
+    fn at_least(low: i128) -> Self {
+        Self {
+            low,
+            high: UNBOUNDED,
+        }
+    }
+
+    fn intersect(self, other: Self) -> Option<Self> {
         let span = Self {
-            low: self.low.max(low),
-            high: self.high.min(high),
+            low: self.low.max(other.low),
+            high: self.high.min(other.high),
         };
         (span.low <= span.high).then_some(span)
     }
@@ -58,7 +72,6 @@ impl Reach {
     }
 }
 
-/// Where the number of inputs reaching a location changes, and by how much.
 #[derive(Clone, Copy)]
 struct Edge {
     at: i128,
@@ -116,11 +129,16 @@ impl Condition {
     }
 
     fn split(&self, span: Span) -> [Option<Span>; 2] {
-        let (low, high) = (-UNBOUNDED, UNBOUNDED);
         match *self {
             Self::Always => [Some(span), None],
-            Self::Below(limit) => [span.clamp(low, limit - 1), span.clamp(limit, high)],
-            Self::Above(limit) => [span.clamp(limit + 1, high), span.clamp(low, limit)],
+            Self::Below(limit) => [
+                span.intersect(Span::at_most(limit - 1)),
+                span.intersect(Span::at_least(limit)),
+            ],
+            Self::Above(limit) => [
+                span.intersect(Span::at_least(limit + 1)),
+                span.intersect(Span::at_most(limit)),
+            ],
         }
     }
 }
@@ -151,7 +169,6 @@ impl Instruction {
     }
 }
 
-/// Reused across instructions.
 #[derive(Default)]
 struct Edges {
     taken: Vec<Edge>,
@@ -160,7 +177,7 @@ struct Edges {
 }
 
 impl Edges {
-    /// Both halves come out ascending when `reached` is ascending.
+    /// Both halves come out ascending when `reached` is ascending, so `merge` needs no sort.
     fn split(&mut self, instruction: &Instruction, reached: &[Reach]) {
         self.taken.clear();
         self.kept.clear();

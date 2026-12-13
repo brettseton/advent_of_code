@@ -8,18 +8,32 @@ const ROBOT: u8 = b'@';
 const SHELTER: u8 = b'S';
 
 const UNREACHABLE: u16 = u16::MAX;
+const DIRECTIONS: usize = 4;
 /// Larger pair tables cost more to build than the search time they save.
 const PAIR_TABLE_LIMIT: usize = 1 << 18;
 const DENSE_STATE_LIMIT: u64 = 1 << 22;
 
+#[derive(Clone, Copy, PartialEq)]
+struct Cell(u16);
+
+impl Cell {
+    fn new(index: usize) -> Self {
+        Self(u16::try_from(index).expect("compartment fits in u16"))
+    }
+
+    fn index(self) -> usize {
+        usize::from(self.0)
+    }
+}
+
 struct Compartment {
-    exits: Vec<[u16; 4]>,
+    exits: Vec<[Cell; DIRECTIONS]>,
     to_shelter: Vec<u16>,
-    shelter: u16,
+    shelter: Cell,
 }
 
 impl Compartment {
-    const START: u16 = 0;
+    const START: Cell = Cell(0);
 
     fn explore(tiles: &[u8], stride: usize, robot: usize) -> Self {
         let mut local = HashMap::from([(robot, Self::START)]);
@@ -27,7 +41,7 @@ impl Compartment {
         let mut exits = Vec::new();
         let mut shelters = Vec::new();
         while let Some(&tile) = cells.get(exits.len()) {
-            let here = exits.len() as u16;
+            let here = Cell::new(exits.len());
             match tiles[tile] {
                 ROBOT if tile != robot => panic!("the robot at {robot} shares its compartment"),
                 SHELTER => shelters.push(here),
@@ -40,7 +54,7 @@ impl Compartment {
                     }
                     *local.entry(next).or_insert_with(|| {
                         cells.push(next);
-                        u16::try_from(cells.len() - 1).expect("compartment fits in u16")
+                        Cell::new(cells.len() - 1)
                     })
                 }),
             );
@@ -49,12 +63,12 @@ impl Compartment {
             panic!("the robot at {robot} does not have exactly one shelter");
         };
         let mut to_shelter = vec![UNREACHABLE; exits.len()];
-        to_shelter[shelter as usize] = 0;
+        to_shelter[shelter.index()] = 0;
         let mut queue = VecDeque::from([shelter]);
         while let Some(cell) = queue.pop_front() {
-            for next in exits[cell as usize] {
-                if to_shelter[next as usize] == UNREACHABLE {
-                    to_shelter[next as usize] = to_shelter[cell as usize] + 1;
+            for next in exits[cell.index()] {
+                if to_shelter[next.index()] == UNREACHABLE {
+                    to_shelter[next.index()] = to_shelter[cell.index()] + 1;
                     queue.push_back(next);
                 }
             }
@@ -70,11 +84,11 @@ impl Compartment {
         self.exits.len()
     }
 
-    fn entrances(&self) -> [Vec<Vec<u16>>; 4] {
+    fn entrances(&self) -> [Vec<Vec<Cell>>; DIRECTIONS] {
         std::array::from_fn(|direction| {
             let mut entrances = vec![Vec::new(); self.size()];
-            for (cell, exits) in self.exits.iter().enumerate() {
-                entrances[exits[direction] as usize].push(cell as u16);
+            for (cell, exits) in (0..).map(Cell).zip(&self.exits) {
+                entrances[exits[direction].index()].push(cell);
             }
             entrances
         })
@@ -94,17 +108,18 @@ impl PairDistances {
         let width = b.size();
         let (into_a, into_b) = (a.entrances(), b.entrances());
         let mut steps = vec![UNREACHABLE; a.size() * width];
-        steps[a.shelter as usize * width + b.shelter as usize] = 0;
-        let mut queue = VecDeque::from([(a.shelter as usize, b.shelter as usize)]);
+        steps[a.shelter.index() * width + b.shelter.index()] = 0;
+        let mut queue = VecDeque::from([(a.shelter.index(), b.shelter.index())]);
         while let Some((x, y)) = queue.pop_front() {
             let next = steps[x * width + y] + 1;
-            for direction in 0..4 {
-                for &from_x in &into_a[direction][x] {
-                    for &from_y in &into_b[direction][y] {
-                        let state = from_x as usize * width + from_y as usize;
+            for (entrances_a, entrances_b) in into_a.iter().zip(&into_b) {
+                for &from_x in &entrances_a[x] {
+                    for &from_y in &entrances_b[y] {
+                        let (x, y) = (from_x.index(), from_y.index());
+                        let state = x * width + y;
                         if steps[state] == UNREACHABLE {
                             steps[state] = next;
-                            queue.push_back((from_x as usize, from_y as usize));
+                            queue.push_back((x, y));
                         }
                     }
                 }
@@ -118,8 +133,8 @@ impl PairDistances {
         }
     }
 
-    fn lower_bound(&self, robots: &[u16]) -> u16 {
-        self.steps[robots[self.first] as usize * self.width + robots[self.second] as usize]
+    fn lower_bound(&self, robots: &[Cell]) -> u16 {
+        self.steps[robots[self.first].index() * self.width + robots[self.second].index()]
     }
 }
 
@@ -219,24 +234,24 @@ impl Region {
     fn separate_instructions(&self) -> usize {
         self.compartments
             .iter()
-            .map(|compartment| compartment.to_shelter[Compartment::START as usize] as usize)
+            .map(|compartment| usize::from(compartment.to_shelter[Compartment::START.index()]))
             .sum()
     }
 
-    fn pack(&self, robots: &[u16]) -> u64 {
+    fn pack(&self, robots: &[Cell]) -> u64 {
         robots
             .iter()
             .zip(&self.compartments)
             .rev()
             .fold(0, |state, (&cell, compartment)| {
-                state * compartment.size() as u64 + cell as u64
+                state * compartment.size() as u64 + u64::from(cell.0)
             })
     }
 
-    fn unpack(&self, mut state: u64, robots: &mut Vec<u16>) {
+    fn unpack(&self, mut state: u64, robots: &mut Vec<Cell>) {
         robots.clear();
         for compartment in &self.compartments {
-            robots.push((state % compartment.size() as u64) as u16);
+            robots.push(Cell((state % compartment.size() as u64) as u16));
             state /= compartment.size() as u64;
         }
     }
@@ -251,12 +266,11 @@ impl Region {
             })
             .map(|(first, second)| PairDistances::between(&self.compartments, first, second))
             .collect();
-        // One broadcast moves every robot, so no robot or pair can finish faster than alone.
-        let lower_bound = |robots: &[u16]| {
+        let lower_bound = |robots: &[Cell]| {
             let alone = robots
                 .iter()
                 .zip(&self.compartments)
-                .map(|(&cell, compartment)| compartment.to_shelter[cell as usize]);
+                .map(|(&cell, compartment)| compartment.to_shelter[cell.index()]);
             let paired = pairs.iter().map(|pair| pair.lower_bound(robots));
             alone.chain(paired).max().unwrap_or(0)
         };
@@ -276,13 +290,13 @@ impl Region {
             if lower_bound(&robots) == 0 {
                 return sent as usize;
             }
-            for direction in 0..4 {
+            for direction in 0..DIRECTIONS {
                 moved.clear();
                 moved.extend(
                     robots
                         .iter()
                         .zip(&self.compartments)
-                        .map(|(&cell, compartment)| compartment.exits[cell as usize][direction]),
+                        .map(|(&cell, compartment)| compartment.exits[cell.index()][direction]),
                 );
                 let remaining = lower_bound(&moved);
                 let next = self.pack(&moved);

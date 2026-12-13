@@ -3,7 +3,6 @@ const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 const PICK: usize = 3;
 
-/// Distinct container IDs, least common first.
 struct FrequencyRanking(Vec<u64>);
 
 impl FrequencyRanking {

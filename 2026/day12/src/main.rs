@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::ops::Index;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -66,7 +67,6 @@ impl Grid {
     }
 }
 
-/// Fewest steps between the middle doors of a block's sides, without leaving the block.
 #[derive(Clone, Copy)]
 struct Crossings([[u64; 4]; 4]);
 
@@ -84,13 +84,23 @@ impl Crossings {
     }
 }
 
+#[derive(Clone, Copy)]
+struct RoomId(usize);
+
+impl Index<RoomId> for [Crossings] {
+    type Output = Crossings;
+
+    fn index(&self, room: RoomId) -> &Crossings {
+        &self[room.0]
+    }
+}
+
 struct Leg {
-    room: usize,
+    room: RoomId,
     from: Side,
     to: Side,
 }
 
-/// The only way between two middle doors of a room through its blocks.
 struct Route(Vec<Leg>);
 
 impl Route {
@@ -119,35 +129,40 @@ impl Routes {
     }
 }
 
-type Door = usize;
+#[derive(Clone, Copy, PartialEq)]
+struct Door(usize);
 
-/// A room deployed recursively, each block a room that connects as in `below`.
+impl Door {
+    fn new(block: usize, side: Side) -> Self {
+        Self(block * 4 + side as usize)
+    }
+
+    fn block(self) -> usize {
+        self.0 / 4
+    }
+
+    fn side(self) -> Side {
+        Side::ALL[self.0 % 4]
+    }
+}
+
 struct Plan<'a> {
     grid: Grid,
-    blocks: &'a [usize],
+    blocks: &'a [RoomId],
     below: &'a [Crossings],
 }
 
 impl Plan<'_> {
-    fn door(block: usize, side: Side) -> Door {
-        block * 4 + side as usize
-    }
-
-    fn block_and_side(door: Door) -> (usize, Side) {
-        (door / 4, Side::ALL[door % 4])
-    }
-
     fn connects(&self, block: usize, from: Side, to: Side) -> bool {
         self.below[self.blocks[block]].connects(from, to)
     }
 
-    /// Every door reachable after coming in through `start`, with the door it was reached from.
     fn explore(&self, start: Door) -> Vec<Option<Door>> {
         let mut came_from = vec![None; self.blocks.len() * 4];
-        came_from[start] = Some(start);
+        came_from[start.0] = Some(start);
         let mut pending = vec![start];
         while let Some(door) = pending.pop() {
-            let (block, entered) = Self::block_and_side(door);
+            let (block, entered) = (door.block(), door.side());
             for exit in Side::ALL {
                 if exit == entered || !self.connects(block, entered, exit) {
                     continue;
@@ -155,12 +170,12 @@ impl Plan<'_> {
                 let Some(next_block) = self.grid.neighbour(block, exit) else {
                     continue;
                 };
-                let next = Self::door(next_block, exit.opposite());
+                let next = Door::new(next_block, exit.opposite());
                 assert!(
-                    came_from[next].is_none(),
+                    came_from[next.0].is_none(),
                     "the blocks must form a maze without loops"
                 );
-                came_from[next] = Some(door);
+                came_from[next.0] = Some(door);
                 pending.push(next);
             }
         }
@@ -170,21 +185,19 @@ impl Plan<'_> {
     fn route(&self, came_from: &[Option<Door>], to: Side) -> Option<Route> {
         let block = self.grid.middle(to);
         let entered = Side::ALL.into_iter().find(|&side| {
-            came_from[Self::door(block, side)].is_some() && self.connects(block, side, to)
+            came_from[Door::new(block, side).0].is_some() && self.connects(block, side, to)
         })?;
         let mut legs = vec![Leg {
             room: self.blocks[block],
             from: entered,
             to,
         }];
-        let mut door = Self::door(block, entered);
-        while let Some(previous) = came_from[door].filter(|&previous| previous != door) {
-            let (previous_block, previous_entered) = Self::block_and_side(previous);
-            let (_, entered) = Self::block_and_side(door);
+        let mut door = Door::new(block, entered);
+        while let Some(previous) = came_from[door.0].filter(|&previous| previous != door) {
             legs.push(Leg {
-                room: self.blocks[previous_block],
-                from: previous_entered,
-                to: entered.opposite(),
+                room: self.blocks[previous.block()],
+                from: previous.side(),
+                to: door.side().opposite(),
             });
             door = previous;
         }
@@ -194,53 +207,57 @@ impl Plan<'_> {
     fn routes(&self) -> Routes {
         self.assert_only_middle_doors_lead_out();
         Routes(Side::ALL.map(|from| {
-            let came_from = self.explore(Self::door(self.grid.middle(from), from));
+            let came_from = self.explore(Door::new(self.grid.middle(from), from));
             Side::ALL.map(|to| self.route(&came_from, to))
         }))
     }
 
     fn linked_doors(&self, door: Door) -> impl Iterator<Item = Door> + '_ {
-        let (block, side) = Self::block_and_side(door);
+        let (block, side) = (door.block(), door.side());
         let inside = Side::ALL
             .into_iter()
             .filter(move |&other| other != side && self.connects(block, side, other))
-            .map(move |other| Self::door(block, other));
+            .map(move |other| Door::new(block, other));
         let outside = self
             .grid
             .neighbour(block, side)
-            .map(|next| Self::door(next, side.opposite()));
+            .map(|next| Door::new(next, side.opposite()));
         inside.chain(outside)
     }
 
-    /// A whole plan can stand in for one block only if no edge door but the middle one leads anywhere.
     fn assert_only_middle_doors_lead_out(&self) {
         let size = self.grid.size;
         let edge_doors = Side::ALL.into_iter().flat_map(|side| {
-            (0..size).map(move |offset| (offset, Self::door(self.grid.edge(side, offset), side)))
+            (0..size).map(move |offset| (offset, Door::new(self.grid.edge(side, offset), side)))
         });
-        let mut group = vec![usize::MAX; self.blocks.len() * 4];
+        let mut group: Vec<Option<Door>> = vec![None; self.blocks.len() * 4];
         for (_, start) in edge_doors.clone() {
-            if group[start] != usize::MAX {
+            if group[start.0].is_some() {
                 continue;
             }
-            group[start] = start;
+            group[start.0] = Some(start);
             let mut pending = vec![start];
             while let Some(door) = pending.pop() {
                 for next in self.linked_doors(door) {
-                    if group[next] == usize::MAX {
-                        group[next] = start;
+                    if group[next.0].is_none() {
+                        group[next.0] = Some(start);
                         pending.push(next);
                     }
                 }
             }
         }
+        let leader = |door: Door| {
+            group[door.0]
+                .expect("every edge door starts or joins a group")
+                .0
+        };
         let mut edge_doors_in_group = vec![0; group.len()];
         for (_, door) in edge_doors.clone() {
-            edge_doors_in_group[group[door]] += 1;
+            edge_doors_in_group[leader(door)] += 1;
         }
         for (offset, door) in edge_doors {
             assert!(
-                offset == size / 2 || edge_doors_in_group[group[door]] == 1,
+                offset == size / 2 || edge_doors_in_group[leader(door)] == 1,
                 "an edge door off the middle leads to another edge door"
             );
         }
@@ -248,7 +265,7 @@ impl Plan<'_> {
 }
 
 struct Room {
-    recursive: Vec<usize>,
+    recursive: Vec<RoomId>,
     floor: Vec<bool>,
 }
 
@@ -301,20 +318,26 @@ impl<'a> Diagram<'a> {
 struct Schematic {
     grid: Grid,
     rooms: Vec<Room>,
-    workshop: usize,
+    workshop: RoomId,
 }
 
 impl Schematic {
     fn parse(input: &str) -> Self {
         let diagrams: Vec<Diagram> = input.split("Room ").skip(1).map(Diagram::parse).collect();
-        let size = diagrams[0].rows.len() / 2;
+        let size = diagrams
+            .first()
+            .expect("the schematic has rooms")
+            .rows
+            .len()
+            / 2;
         let grid = Grid { size };
         let mut by_name = [None; 256];
         for (index, diagram) in diagrams.iter().enumerate() {
-            by_name[usize::from(diagram.name)] = Some(index);
+            by_name[usize::from(diagram.name)] = Some(RoomId(index));
         }
         let index = |name: u8| {
-            by_name[usize::from(name)].unwrap_or_else(|| panic!("no room named {:?}", name as char))
+            by_name[usize::from(name)]
+                .unwrap_or_else(|| panic!("no room named {:?}", char::from(name)))
         };
         let rooms = diagrams
             .iter()
@@ -322,7 +345,7 @@ impl Schematic {
                 assert!(
                     rows.len() == 2 * size && rows.iter().all(|row| row.len() == size),
                     "room {:?} must be two diagrams of the same size as the others",
-                    *name as char
+                    char::from(*name)
                 );
                 let (recursive, mundane) = rows.split_at(size);
                 let floor: Vec<bool> = mundane.concat().bytes().map(|tile| tile == b'.').collect();
@@ -331,7 +354,7 @@ impl Schematic {
                         (0..size)
                             .all(|offset| floor[grid.edge(side, offset)] == (offset == size / 2)),
                         "room {:?} must have one doorway, in the middle of each wall",
-                        *name as char
+                        char::from(*name)
                     );
                 }
                 Room {
@@ -383,7 +406,7 @@ impl Schematic {
             }
             crossings = expanded;
         }
-        match crossings[self.workshop].between(Side::West, Side::East) {
+        match crossings.as_slice()[self.workshop].between(Side::West, Side::East) {
             UNREACHABLE => panic!("the receiving department cannot be reached"),
             steps => steps,
         }

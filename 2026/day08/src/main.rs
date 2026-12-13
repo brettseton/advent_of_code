@@ -43,7 +43,6 @@ impl<'a> WordPass<'a> {
         String::from_utf8(letters).expect("seed is text")
     }
 
-    /// Each step appends an earlier run reversed, so a whole run resolves with one copy.
     fn copy_letters(&self, mut position: u64, out: &mut [u8]) {
         let seed_len = self.seed.len() as u64;
         let mut done = 0;

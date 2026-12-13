@@ -50,18 +50,16 @@ impl Color {
         self as usize
     }
 
-    /// Steps to the next waypoint of `to`. A repeat of the current color travels a full cycle.
     fn distance_to(self, to: Color) -> usize {
         Self::offset_distance(self.offset(), to.offset())
     }
 
-    /// `distance_to` on raw offsets. Part 1's walk calls this directly: folding over `Color` measured ~12% slower.
+    /// Part 1's walk works on raw offsets because folding over `Color` measured ~12% slower.
     fn offset_distance(from: usize, to: usize) -> usize {
         (to + CYCLE_LEN - from - 1) % CYCLE_LEN + 1
     }
 }
 
-/// The program's raw bytes. Bytes that aren't color codes, such as the trailing newline, are skipped.
 struct Program<'a>(&'a [u8]);
 
 impl<'a> Program<'a> {
@@ -98,15 +96,11 @@ impl<'a> Program<'a> {
     }
 }
 
-/// The program's instructions as a multiset: how many of each color there are.
 struct InstructionPool {
     counts: [usize; CYCLE_LEN],
 }
 
 impl InstructionPool {
-    /// Always choosing the furthest instruction visits each color once, walking the cycle backwards.
-    /// Repeats of the current color go first (a full cycle each). Once it runs out, the furthest
-    /// waypoint is the color just behind it, and the robot never needs to return to an emptied color.
     fn greedy_distance_from(&self, start: Color) -> usize {
         let mut at = start;
         let mut total = 0;
