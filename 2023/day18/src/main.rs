@@ -1,5 +1,3 @@
-use std::cmp::Ordering;
-
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
@@ -12,15 +10,6 @@ enum Direction {
 }
 
 impl Direction {
-    fn to_usize(&self) -> usize {
-        match self {
-            Self::North => 0,
-            Self::East => 1,
-            Self::South => 2,
-            Self::West => 3,
-        }
-    }
-
     fn get_delta(&self) -> (isize, isize) {
         match self {
             Self::North => (0, -1),
@@ -38,18 +27,6 @@ impl Direction {
             Some('L' | '2') => Direction::West,
             _ => panic!(),
         }
-    }
-}
-
-impl Ord for Direction {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.to_usize().cmp(&other.to_usize())
-    }
-}
-
-impl PartialOrd for Direction {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 

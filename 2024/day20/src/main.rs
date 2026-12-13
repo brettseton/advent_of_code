@@ -118,12 +118,12 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part2(TEST_INPUT_1, 20, 2), 5);
+        assert_eq!(part1(TEST_INPUT_1, 20), 5);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part2(TEST_INPUT_2, 100, 2), 1499);
+        assert_eq!(part1(TEST_INPUT_2, 100), 1499);
     }
 
     #[test]

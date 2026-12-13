@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
-use std::ops::{Add, Div, Mul, Neg, Sub};
+use std::ops::{Add, Div, Mul, Neg};
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -85,13 +85,6 @@ impl Add for Ratio {
             .checked_add(Self::product(other.num, self.den))
             .expect("coordinates overflow i64");
         Self::new(num, Self::product(self.den, other.den))
-    }
-}
-
-impl Sub for Ratio {
-    type Output = Self;
-    fn sub(self, other: Self) -> Self {
-        self + -other
     }
 }
 

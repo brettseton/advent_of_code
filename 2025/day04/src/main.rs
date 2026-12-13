@@ -1,4 +1,3 @@
-use std::fmt;
 use std::ops::Index;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
@@ -16,15 +15,6 @@ impl From<char> for Cell {
         match c {
             '@' => Cell::PaperRoll,
             _ => Cell::Empty,
-        }
-    }
-}
-
-impl fmt::Display for Cell {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Cell::PaperRoll => write!(f, "@"),
-            Cell::Empty => write!(f, "."),
         }
     }
 }
@@ -149,18 +139,6 @@ impl Index<Coord> for Grid {
 
     fn index(&self, coord: Coord) -> &Self::Output {
         &self.cells[coord.row.cast_unsigned()][coord.col.cast_unsigned()]
-    }
-}
-
-impl fmt::Display for Grid {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for row in &self.cells {
-            for cell in row {
-                write!(f, "{cell}")?;
-            }
-            writeln!(f)?;
-        }
-        Ok(())
     }
 }
 
