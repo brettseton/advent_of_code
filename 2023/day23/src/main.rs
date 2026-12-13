@@ -191,21 +191,17 @@ impl HikingTrail {
     }
 
     pub fn get_start(&self) -> (usize, usize) {
-        for x in 0..self.width {
-            if self.grid[0][x] == '.' {
-                return (x, 0);
-            }
-        }
-        return (0, 0);
+        return self.grid[0]
+            .iter()
+            .position(|&tile| tile == '.')
+            .map_or((0, 0), |x| (x, 0));
     }
 
     pub fn get_end(&self) -> (usize, usize) {
-        for x in 0..self.width {
-            if self.grid[self.height - 1][x] == '.' {
-                return (x, self.height - 1);
-            }
-        }
-        return (0, 0);
+        return self.grid[self.height - 1]
+            .iter()
+            .position(|&tile| tile == '.')
+            .map_or((0, 0), |x| (x, self.height - 1));
     }
 
     pub fn get_graph(&self) -> Graph {
@@ -279,7 +275,7 @@ impl HikingTrail {
                 }
             }
             // Sort neighbors by weight descending to find longer paths sooner
-            adj[i].sort_by(|a, b| b.1.cmp(&a.1));
+            adj[i].sort_by_key(|&(_, weight)| std::cmp::Reverse(weight));
         }
 
         let max_edge_weights = adj

@@ -88,10 +88,10 @@ fn part1(input: &str) -> i32 {
 }
 
 fn part2(input: &str) -> i32 {
-    input
-        .lines()
-        .collect::<Vec<_>>()
-        .chunks_exact(3)
+    let lines: Vec<&str> = input.lines().collect();
+    let (groups, _) = lines.as_chunks::<3>();
+    groups
+        .iter()
         .map(|group| Group::from_lines(group).badge_priority())
         .sum()
 }

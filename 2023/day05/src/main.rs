@@ -70,7 +70,7 @@ impl Almanac {
             for map in self.maps.iter() {
                 seed_ranges = map.get_map_destination_ranges(seed_ranges);
             }
-            destinations.extend(seed_ranges.into_iter());
+            destinations.extend(seed_ranges);
         }
         return destinations;
     }

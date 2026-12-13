@@ -288,11 +288,9 @@ impl Garden {
     }
 
     pub fn get_start(&self) -> (usize, usize) {
-        for y in 0..self.height {
-            for x in 0..self.width {
-                if self.grid[y][x] == 'S' {
-                    return (x, y);
-                }
+        for (y, row) in self.grid.iter().enumerate() {
+            if let Some(x) = row.iter().position(|&tile| tile == 'S') {
+                return (x, y);
             }
         }
         return (0, 0);

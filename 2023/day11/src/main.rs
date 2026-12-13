@@ -108,9 +108,7 @@ impl FromStr for GalaxyMap {
         let expanded_rows: Vec<usize> = map
             .chunks(map_width)
             .enumerate()
-            .filter_map(|(row_index, row)| {
-                Some(row_index).filter(|_| row.iter().all(|&x| x == '.'))
-            })
+            .filter_map(|(row_index, row)| row.iter().all(|&x| x == '.').then_some(row_index))
             .collect();
 
         let expanded_cols: Vec<usize> = (0..map_width)

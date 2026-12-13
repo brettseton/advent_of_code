@@ -49,11 +49,7 @@ fn part2(file_path: &str) -> u32 {
 
 fn check_pattern(mut iter: impl Iterator<Item = char>, pattern: &str, value: u32) -> Option<u32> {
     for expected_char in pattern.chars() {
-        if let Some(ch) = iter.next() {
-            if ch != expected_char {
-                return None;
-            }
-        } else {
+        if iter.next()? != expected_char {
             return None;
         }
     }
@@ -69,11 +65,7 @@ fn check_pattern_rev(
 ) -> Option<u32> {
     let mut iter_clone = iter.clone();
     for expected_char in pattern.chars() {
-        if let Some(ch) = iter_clone.next() {
-            if ch != expected_char {
-                return None;
-            }
-        } else {
+        if iter_clone.next()? != expected_char {
             return None;
         }
     }

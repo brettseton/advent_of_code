@@ -59,11 +59,11 @@ impl HailStorm {
         let mut h3 = self.hail[0].clone();
 
         // Search from the start to find a stone that is not linear
-        for i in 1..self.hail.len() - 1 {
-            if h1.velocity.not_linear(&self.hail[i].velocity) {
-                h2 = self.hail[i].clone();
-                break;
-            }
+        if let Some(stone) = self.hail[1..self.hail.len() - 1]
+            .iter()
+            .find(|stone| h1.velocity.not_linear(&stone.velocity))
+        {
+            h2 = stone.clone();
         }
 
         // Search from the end to find a stone that is not linear

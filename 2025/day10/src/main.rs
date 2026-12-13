@@ -247,8 +247,8 @@ impl GF2Solver {
 
     fn compute_transformed_target(&self, target_parity: u64) -> u64 {
         let mut b_prime = 0u64;
-        for i in 0..self.num_rows {
-            if (self.t_rows[i] & target_parity).count_ones() % 2 == 1 {
+        for (i, row) in self.t_rows.iter().enumerate() {
+            if (row & target_parity).count_ones() % 2 == 1 {
                 b_prime |= 1 << i;
             }
         }
@@ -261,8 +261,8 @@ impl GF2Solver {
 
     fn find_particular_solution(&self, b_prime: u64) -> u64 {
         let mut x_p = 0u64;
-        for i in 0..self.num_rows {
-            if let Some(p) = self.pivots[i] {
+        for (i, &pivot) in self.pivots.iter().enumerate() {
+            if let Some(p) = pivot {
                 if is_bit_set(b_prime, i) {
                     x_p |= 1 << p;
                 }
