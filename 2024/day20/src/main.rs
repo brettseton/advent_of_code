@@ -61,7 +61,7 @@ impl Racetrack {
             .filter(|&&c| c != b'#')
             .count();
         assert_eq!(path.len(), open_cells, "the track is a single corridor");
-        assert!(i16::try_from(path.len()).is_ok());
+        i16::try_from(path.len()).expect("the path length fits in i16");
         Self {
             width: rows[0].len(),
             height: rows.len(),

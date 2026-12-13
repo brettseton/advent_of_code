@@ -10,11 +10,13 @@ struct Point {
 
 impl Point {
     fn parse(s: &str) -> Self {
-        let mut parts = s.split(',').map(|p| p.parse().unwrap());
+        let mut parts = s
+            .split(',')
+            .map(|p| p.parse().expect("coordinates are integers"));
         Point {
-            x: parts.next().unwrap(),
-            y: parts.next().unwrap(),
-            z: parts.next().unwrap(),
+            x: parts.next().expect("a point has an x coordinate"),
+            y: parts.next().expect("a point has a y coordinate"),
+            z: parts.next().expect("a point has a z coordinate"),
         }
     }
 

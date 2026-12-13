@@ -19,14 +19,16 @@ struct Room {
 
 impl Robot {
     fn parse(line: &str) -> Robot {
-        let (pos, vel) = line.split_once(' ').unwrap();
-        let (x, y) = pos[2..].split_once(',').unwrap();
-        let (vx, vy) = vel[2..].split_once(',').unwrap();
+        let (pos, vel) = line
+            .split_once(' ')
+            .expect("a robot line has a space between p and v");
+        let (x, y) = pos[2..].split_once(',').expect("the position is 'x,y'");
+        let (vx, vy) = vel[2..].split_once(',').expect("the velocity is 'x,y'");
         Robot {
-            x: x.parse().unwrap(),
-            y: y.parse().unwrap(),
-            vx: vx.parse().unwrap(),
-            vy: vy.parse().unwrap(),
+            x: x.parse().expect("x is an integer"),
+            y: y.parse().expect("y is an integer"),
+            vx: vx.parse().expect("vx is an integer"),
+            vy: vy.parse().expect("vy is an integer"),
         }
     }
 
@@ -41,11 +43,15 @@ impl Robot {
 impl Room {
     fn parse(input: &str) -> Room {
         let mut lines = input.lines();
-        let (width, height) = lines.next().unwrap().split_once(',').unwrap();
+        let (width, height) = lines
+            .next()
+            .expect("input starts with the room size")
+            .split_once(',')
+            .expect("the room size is 'width,height'");
         let room = Room {
             robots: lines.map(Robot::parse).collect(),
-            width: width.parse().unwrap(),
-            height: height.parse().unwrap(),
+            width: width.parse().expect("width is an integer"),
+            height: height.parse().expect("height is an integer"),
         };
         assert!(room.width <= 128);
         room

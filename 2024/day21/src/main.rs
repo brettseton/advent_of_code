@@ -85,11 +85,13 @@ impl Keypad {
 
         let mut to_do: VecDeque<(Point, Vec<Keys>)> = vec![(start, vec![])].into();
 
-        let start_key = layout.get(&start).unwrap();
+        let start_key = layout.get(&start).expect("the layout has a start key");
         paths.insert(*start_key, vec![]);
 
         while let Some((coordinate, path)) = to_do.pop_front() {
-            let current_key = layout.get(&coordinate).unwrap();
+            let current_key = layout
+                .get(&coordinate)
+                .expect("every visited coordinate is in the layout");
 
             let shortest = paths.entry(*current_key).or_default();
 
@@ -172,7 +174,7 @@ impl Code {
     fn parse(line: &str) -> Self {
         Self {
             sequence: line.chars().map(Keys::from_char).collect(),
-            value: line[0..3].parse().unwrap(),
+            value: line[0..3].parse().expect("a code starts with three digits"),
         }
     }
 }
@@ -264,9 +266,9 @@ impl ComplexityCalculator {
             })
             .shortest_paths
             .get(&path.from)
-            .unwrap()
+            .expect("every source key has shortest paths")
             .get(&path.to)
-            .unwrap();
+            .expect("every target key is reachable from the source");
 
             let last = *last_at_level.entry(current).or_insert(KeyA);
             let mut next_last = last;
@@ -291,7 +293,9 @@ impl ComplexityCalculator {
                 }
                 if sub_total < total {
                     total = sub_total;
-                    next_last = *possible_paths.last().unwrap();
+                    next_last = *possible_paths
+                        .last()
+                        .expect("every key pair has at least one path");
                 }
             }
 

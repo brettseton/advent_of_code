@@ -63,7 +63,7 @@ impl Sensor {
             .filter_map(|s| s.parse().ok())
             .collect();
 
-        if parts.len() == 4 {
+        (parts.len() == 4).then(|| {
             let position = Point {
                 x: parts[0],
                 y: parts[1],
@@ -73,14 +73,12 @@ impl Sensor {
                 y: parts[3],
             };
             let radius = (position.x - beacon.x).abs() + (position.y - beacon.y).abs();
-            Some(Self {
+            Self {
                 position,
                 beacon,
                 radius,
-            })
-        } else {
-            None
-        }
+            }
+        })
     }
 
     fn covers(&self, point: Point) -> bool {
@@ -89,12 +87,10 @@ impl Sensor {
 
     fn coverage_at_row(&self, y: i64) -> Option<Interval> {
         let dy = (self.position.y - y).abs();
-        if dy <= self.radius {
+        (dy <= self.radius).then(|| {
             let dx = self.radius - dy;
-            Some(Interval::new(self.position.x - dx, self.position.x + dx))
-        } else {
-            None
-        }
+            Interval::new(self.position.x - dx, self.position.x + dx)
+        })
     }
 }
 

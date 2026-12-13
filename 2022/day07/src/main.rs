@@ -74,7 +74,9 @@ impl FileSystem {
                         .or_insert_with(Node::new_dir);
                 }
                 [size_str, name] if size_str.chars().all(|c| c.is_ascii_digit()) => {
-                    let size = size_str.parse::<u64>().unwrap();
+                    let size = size_str
+                        .parse::<u64>()
+                        .expect("the guard checked every char is a digit");
                     root.get_or_create_dir(&current_path)
                         .insert(name.to_string(), Node::File(size));
                 }

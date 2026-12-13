@@ -49,13 +49,14 @@ impl Machine {
             }
             let parts: Vec<&str> = line.split(" -> ").collect();
             let mut label = parts[0];
-            let prefix = if label.starts_with(['%', '&']) {
-                let p = label.chars().next().unwrap();
+            let prefix = label.starts_with(['%', '&']).then(|| {
+                let p = label
+                    .chars()
+                    .next()
+                    .expect("a label with a prefix is not empty");
                 label = &label[1..];
-                Some(p)
-            } else {
-                None
-            };
+                p
+            });
 
             let next_id = ModuleId(label_to_id.len());
             let id = *label_to_id.entry(label.to_string()).or_insert(next_id);

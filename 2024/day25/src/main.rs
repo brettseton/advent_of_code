@@ -25,7 +25,12 @@ impl Pattern {
             if is_lock {
                 let mut pin_height = 0;
                 for (row, line) in pattern.iter().enumerate() {
-                    if line.chars().nth(col).unwrap() == '#' {
+                    if line
+                        .chars()
+                        .nth(col)
+                        .expect("every row is as wide as the first")
+                        == '#'
+                    {
                         pin_height = i32::try_from(row).expect("value fits in i32");
                     }
                 }
@@ -33,7 +38,12 @@ impl Pattern {
             } else {
                 let mut key_height = 0;
                 for (row, line) in pattern.iter().enumerate().rev() {
-                    if line.chars().nth(col).unwrap() == '#' {
+                    if line
+                        .chars()
+                        .nth(col)
+                        .expect("every row is as wide as the first")
+                        == '#'
+                    {
                         key_height = height - i32::try_from(row).expect("value fits in i32");
                     }
                 }

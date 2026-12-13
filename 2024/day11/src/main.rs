@@ -19,7 +19,7 @@ impl Stones {
                 .next()
                 .unwrap_or("")
                 .split_whitespace()
-                .map(|s| s.parse::<u64>().unwrap())
+                .map(|s| s.parse::<u64>().expect("stones are integers"))
                 .collect(),
         )
     }

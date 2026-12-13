@@ -40,7 +40,11 @@ impl AshRockMap {
             return match_index * 100;
         }
 
-        let map_width = self.map.first().unwrap().len();
+        let map_width = self
+            .map
+            .first()
+            .expect("every pattern has at least one row")
+            .len();
         let map_height = self.map.len();
         let vertical_map: Vec<String> = (0..map_width)
             .map(|x| {
@@ -70,7 +74,7 @@ impl AshRockMap {
         lines: &[String],
         allowed_differences: usize,
     ) -> Option<usize> {
-        let mut prev = lines.first().unwrap();
+        let mut prev = lines.first().expect("the line list is not empty");
 
         for (index, line) in lines.iter().enumerate().skip(1) {
             let mut acc_differences = 0;

@@ -70,7 +70,10 @@ impl Device {
                 }
             } else {
                 let (wire, value) = line.split_once(": ").expect("Invalid initial value format");
-                initial_values.insert(wire.to_string(), value.parse::<u8>().unwrap() == 1);
+                initial_values.insert(
+                    wire.to_string(),
+                    value.parse::<u8>().expect("initial values are 0 or 1") == 1,
+                );
             }
         }
 

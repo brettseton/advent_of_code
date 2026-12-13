@@ -108,7 +108,10 @@ impl Cave {
             if let Some(x) = next_x {
                 self.path.push(Point::new(x, next_y));
             } else {
-                let settled = self.path.pop().unwrap();
+                let settled = self
+                    .path
+                    .pop()
+                    .expect("the path always holds the sand unit being dropped");
                 self.occupied.insert(settled);
                 return Some(settled);
             }

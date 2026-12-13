@@ -24,11 +24,11 @@ impl FromStr for Operation {
             (Some("*"), Some(n)) => n
                 .parse()
                 .map(Self::Mul)
-                .map_err(|_| "Invalid mul arg".to_string()),
+                .map_err(|e| format!("Invalid mul arg: {e}")),
             (Some("+"), Some(n)) => n
                 .parse()
                 .map(Self::Add)
-                .map_err(|_| "Invalid add arg".to_string()),
+                .map_err(|e| format!("Invalid add arg: {e}")),
             _ => Err(format!("Unknown operation format: {s}")),
         }
     }
@@ -67,7 +67,7 @@ impl FromStr for Monkey {
             .strip_prefix("Starting items: ")
             .ok_or("Missing items line")?
             .split(", ")
-            .map(|s| s.parse().map_err(|_| "Invalid item".to_string()))
+            .map(|s| s.parse().map_err(|e| format!("Invalid item: {e}")))
             .collect::<Result<Vec<_>, _>>()?;
 
         let operation = lines[2].parse()?;
@@ -75,17 +75,17 @@ impl FromStr for Monkey {
             .strip_prefix("Test: divisible by ")
             .ok_or("Missing test")?
             .parse()
-            .map_err(|_| "Invalid divisor")?;
+            .map_err(|e| format!("Invalid divisor: {e}"))?;
         let true_target = lines[4]
             .strip_prefix("If true: throw to monkey ")
             .ok_or("Missing true target")?
             .parse()
-            .map_err(|_| "Invalid true target")?;
+            .map_err(|e| format!("Invalid true target: {e}"))?;
         let false_target = lines[5]
             .strip_prefix("If false: throw to monkey ")
             .ok_or("Missing false target")?
             .parse()
-            .map_err(|_| "Invalid false target")?;
+            .map_err(|e| format!("Invalid false target: {e}"))?;
 
         Ok(Self {
             items,

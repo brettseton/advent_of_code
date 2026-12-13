@@ -119,7 +119,7 @@ impl Buyers {
         Self(
             input
                 .lines()
-                .map(|line| line.parse::<u32>().unwrap())
+                .map(|line| line.parse::<u32>().expect("every line is a secret number"))
                 .collect(),
         )
     }
@@ -165,7 +165,13 @@ impl Buyers {
             }
         }
 
-        i32::from(cells.iter().map(|cell| cell.total).max().unwrap())
+        i32::from(
+            cells
+                .iter()
+                .map(|cell| cell.total)
+                .max()
+                .expect("there is at least one cell"),
+        )
     }
 }
 

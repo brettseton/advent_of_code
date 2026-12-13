@@ -16,7 +16,10 @@ struct Machine {
 impl Machine {
     fn parse(line: &str) -> Self {
         let mut tokens = line.split_whitespace();
-        let diagram = tokens.next().unwrap().trim_matches(['[', ']']);
+        let diagram = tokens
+            .next()
+            .expect("every line starts with a light diagram")
+            .trim_matches(['[', ']']);
         let lights = diagram
             .bytes()
             .enumerate()
@@ -27,9 +30,17 @@ impl Machine {
         for token in tokens {
             let inner = token.trim_matches(['(', ')', '{', '}']);
             if token.starts_with('(') {
-                buttons.push(inner.split(',').map(|n| n.parse().unwrap()).collect());
+                buttons.push(
+                    inner
+                        .split(',')
+                        .map(|n| n.parse().expect("button indices are integers"))
+                        .collect(),
+                );
             } else {
-                joltages = inner.split(',').map(|n| n.parse().unwrap()).collect();
+                joltages = inner
+                    .split(',')
+                    .map(|n| n.parse().expect("joltages are integers"))
+                    .collect();
             }
         }
         assert!(diagram.len() <= MAX_ROWS && joltages.len() <= MAX_ROWS);
@@ -221,7 +232,7 @@ impl Machine {
             .solutions(self.lights)
             .map(u64::count_ones)
             .min()
-            .unwrap()
+            .expect("the light equations have at least one solution")
     }
 
     fn fewest_joltage_presses(&self) -> u32 {

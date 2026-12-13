@@ -80,11 +80,11 @@ impl From<i64> for Ratio {
 
 impl Add for Ratio {
     type Output = Self;
-    fn add(self, other: Self) -> Self {
-        let num = Self::product(self.num, other.den)
-            .checked_add(Self::product(other.num, self.den))
+    fn add(self, rhs: Self) -> Self {
+        let num = Self::product(self.num, rhs.den)
+            .checked_add(Self::product(rhs.num, self.den))
             .expect("coordinates overflow i64");
-        Self::new(num, Self::product(self.den, other.den))
+        Self::new(num, Self::product(self.den, rhs.den))
     }
 }
 
@@ -100,20 +100,20 @@ impl Neg for Ratio {
 
 impl Mul for Ratio {
     type Output = Self;
-    fn mul(self, other: Self) -> Self {
+    fn mul(self, rhs: Self) -> Self {
         Self::new(
-            Self::product(self.num, other.num),
-            Self::product(self.den, other.den),
+            Self::product(self.num, rhs.num),
+            Self::product(self.den, rhs.den),
         )
     }
 }
 
 impl Div for Ratio {
     type Output = Self;
-    fn div(self, other: Self) -> Self {
+    fn div(self, rhs: Self) -> Self {
         Self::new(
-            Self::product(self.num, other.den),
-            Self::product(self.den, other.num),
+            Self::product(self.num, rhs.den),
+            Self::product(self.den, rhs.num),
         )
     }
 }

@@ -12,13 +12,9 @@ pub struct DigitSequence<'a> {
 impl<'a> DigitSequence<'a> {
     #[must_use]
     pub fn new(s: &'a str) -> Option<Self> {
-        if s.bytes().all(|b| b.is_ascii_digit()) {
-            Some(Self {
-                digits: s.as_bytes(),
-            })
-        } else {
-            None
-        }
+        s.bytes().all(|b| b.is_ascii_digit()).then_some(Self {
+            digits: s.as_bytes(),
+        })
     }
 
     #[must_use]

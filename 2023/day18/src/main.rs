@@ -54,19 +54,26 @@ impl DigPlan {
                 let mut split = line.split_whitespace();
                 match encoding {
                     Encoding::Plain => {
-                        let traveling = Direction::new(split.next().unwrap());
-                        let steps = split.next().unwrap().parse::<isize>().unwrap();
+                        let traveling = Direction::new(
+                            split.next().expect("each line starts with a direction"),
+                        );
+                        let steps = split
+                            .next()
+                            .expect("each line has a step count")
+                            .parse::<isize>()
+                            .expect("step count is a number");
                         DigStep { traveling, steps }
                     }
                     Encoding::Hex => {
                         let hex_color = split
                             .nth(2)
-                            .unwrap()
+                            .expect("each line has a hex color field")
                             .trim_start_matches('(')
                             .trim_end_matches(')');
                         DigStep {
                             traveling: Direction::new(&hex_color[6..=6]),
-                            steps: isize::from_str_radix(&hex_color[1..=5], 16).unwrap(),
+                            steps: isize::from_str_radix(&hex_color[1..=5], 16)
+                                .expect("hex color holds five hex digits"),
                         }
                     }
                 }

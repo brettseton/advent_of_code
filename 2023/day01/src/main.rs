@@ -19,7 +19,11 @@ impl<'a> CalibrationDocument<'a> {
             .map(|line| {
                 let first = line.chars().find(char::is_ascii_digit);
                 let last = line.chars().rev().find(char::is_ascii_digit);
-                let value = |c: Option<char>| c.map_or(0, |c| c.to_digit(10).unwrap());
+                let value = |c: Option<char>| {
+                    c.map_or(0, |c| {
+                        c.to_digit(10).expect("ascii digits convert to a digit")
+                    })
+                };
                 value(first) * 10 + value(last)
             })
             .sum()

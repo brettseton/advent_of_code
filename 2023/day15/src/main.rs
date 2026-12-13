@@ -37,7 +37,9 @@ impl Sequence {
                 let hash = Self::hash(label);
                 let lens = Lens {
                     label: label.to_string(),
-                    focal_length: focal_length_str.parse::<usize>().unwrap(),
+                    focal_length: focal_length_str
+                        .parse::<usize>()
+                        .expect("focal length is a number"),
                 };
                 match boxes[hash]
                     .iter()

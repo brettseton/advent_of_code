@@ -36,8 +36,10 @@ impl FallingBytes {
             input
                 .lines()
                 .map(|line| {
-                    let coords: Vec<usize> =
-                        line.split(',').map(|s| s.trim().parse().unwrap()).collect();
+                    let coords: Vec<usize> = line
+                        .split(',')
+                        .map(|s| s.trim().parse().expect("coordinates are integers"))
+                        .collect();
                     (coords[0], coords[1])
                 })
                 .collect(),

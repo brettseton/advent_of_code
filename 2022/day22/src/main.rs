@@ -112,24 +112,30 @@ impl WrappingStrategy for FlatWrapping {
 
         match f {
             Facing::Right => {
-                let nc = board.grid[r].iter().position(|&ch| ch != ' ').unwrap();
+                let nc = board.grid[r]
+                    .iter()
+                    .position(|&ch| ch != ' ')
+                    .expect("every row has a non-blank tile");
                 (r, nc, f)
             }
             Facing::Left => {
-                let nc = board.grid[r].iter().rposition(|&ch| ch != ' ').unwrap();
+                let nc = board.grid[r]
+                    .iter()
+                    .rposition(|&ch| ch != ' ')
+                    .expect("every row has a non-blank tile");
                 (r, nc, f)
             }
             Facing::Down => {
                 let nr = (0..board.height)
                     .find(|&row_idx| board.get(row_idx, c) != ' ')
-                    .unwrap();
+                    .expect("every column has a non-blank tile");
                 (nr, c, f)
             }
             Facing::Up => {
                 let nr = (0..board.height)
                     .rev()
                     .find(|&row_idx| board.get(row_idx, c) != ' ')
-                    .unwrap();
+                    .expect("every column has a non-blank tile");
                 (nr, c, f)
             }
         }
@@ -241,7 +247,9 @@ struct Puzzle {
 
 impl Puzzle {
     fn parse(input: &str) -> Self {
-        let (map_part, path_part) = input.split_once("\n\n").unwrap();
+        let (map_part, path_part) = input
+            .split_once("\n\n")
+            .expect("a blank line separates the map from the path");
         Self {
             board: Board::parse(map_part),
             instructions: Instruction::parse_all(path_part),
@@ -265,7 +273,10 @@ struct Navigator {
 impl Navigator {
     fn new(board: &Board) -> Self {
         let r = 0;
-        let c = board.grid[0].iter().position(|&ch| ch == '.').unwrap();
+        let c = board.grid[0]
+            .iter()
+            .position(|&ch| ch == '.')
+            .expect("the top row has an open tile");
         let f = Facing::Right;
         Navigator { r, c, f }
     }

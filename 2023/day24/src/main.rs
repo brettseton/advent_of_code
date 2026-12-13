@@ -150,11 +150,7 @@ impl Hail {
                 - (other.position.y - self.position.y) * self.velocity.x)
                 / det;
 
-            if t1 >= 0.0 && t2 >= 0.0 {
-                Some(self.point_at_parameter(t1))
-            } else {
-                None
-            }
+            (t1 >= 0.0 && t2 >= 0.0).then(|| self.point_at_parameter(t1))
         }
     }
 }
@@ -172,9 +168,9 @@ impl Point3D {
         assert_eq!(coords.len(), 3, "bad point {input:?}");
 
         Self {
-            x: coords[0].trim().parse().unwrap(),
-            y: coords[1].trim().parse().unwrap(),
-            z: coords[2].trim().parse().unwrap(),
+            x: coords[0].trim().parse().expect("coordinate is a number"),
+            y: coords[1].trim().parse().expect("coordinate is a number"),
+            z: coords[2].trim().parse().expect("coordinate is a number"),
         }
     }
 

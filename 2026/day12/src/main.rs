@@ -90,8 +90,8 @@ struct RoomId(usize);
 impl Index<RoomId> for [Crossings] {
     type Output = Crossings;
 
-    fn index(&self, room: RoomId) -> &Crossings {
-        &self[room.0]
+    fn index(&self, index: RoomId) -> &Crossings {
+        &self[index.0]
     }
 }
 

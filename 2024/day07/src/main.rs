@@ -10,10 +10,10 @@ struct Expression {
 impl Expression {
     fn parse(line: &str) -> Self {
         let parts: Vec<&str> = line.split(':').collect();
-        let target = parts[0].trim().parse().unwrap();
+        let target = parts[0].trim().parse().expect("the target is an integer");
         let numbers: Vec<i64> = parts[1]
             .split_whitespace()
-            .map(|n| n.parse().unwrap())
+            .map(|n| n.parse().expect("operands are integers"))
             .collect();
         Self { target, numbers }
     }

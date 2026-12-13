@@ -29,7 +29,11 @@ impl<'a> Towels<'a> {
             terminal: vec![false],
             designs: Vec::new(),
         };
-        for pattern in lines.next().unwrap().split(", ") {
+        for pattern in lines
+            .next()
+            .expect("input starts with the towel patterns")
+            .split(", ")
+        {
             towels.insert(pattern.as_bytes());
         }
         towels.designs = lines.skip(1).collect();

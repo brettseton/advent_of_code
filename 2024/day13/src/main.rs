@@ -13,20 +13,20 @@ impl Point {
     fn parse(line: &str) -> Self {
         let parts: Vec<&str> = line.split(", ").collect();
         let x = if parts[0].contains('+') {
-            parts[0].split('+').nth(1).unwrap()
+            parts[0].split('+').nth(1).expect("x has a '+' value")
         } else {
-            parts[0].split('=').nth(1).unwrap()
+            parts[0].split('=').nth(1).expect("x has a '=' value")
         }
         .parse::<i64>()
-        .unwrap();
+        .expect("x is an integer");
 
         let y = if parts[1].contains('+') {
-            parts[1].split('+').nth(1).unwrap()
+            parts[1].split('+').nth(1).expect("y has a '+' value")
         } else {
-            parts[1].split('=').nth(1).unwrap()
+            parts[1].split('=').nth(1).expect("y has a '=' value")
         }
         .parse::<i64>()
-        .unwrap();
+        .expect("y is an integer");
 
         Self { x, y }
     }
@@ -43,9 +43,21 @@ impl ClawMachine {
     fn parse(machine: &str) -> Self {
         let lines: Vec<&str> = machine.lines().collect();
         Self {
-            button_a: Point::parse(lines[0].strip_prefix("Button A: ").unwrap()),
-            button_b: Point::parse(lines[1].strip_prefix("Button B: ").unwrap()),
-            prize: Point::parse(lines[2].strip_prefix("Prize: ").unwrap()),
+            button_a: Point::parse(
+                lines[0]
+                    .strip_prefix("Button A: ")
+                    .expect("line 1 starts with 'Button A: '"),
+            ),
+            button_b: Point::parse(
+                lines[1]
+                    .strip_prefix("Button B: ")
+                    .expect("line 2 starts with 'Button B: '"),
+            ),
+            prize: Point::parse(
+                lines[2]
+                    .strip_prefix("Prize: ")
+                    .expect("line 3 starts with 'Prize: '"),
+            ),
         }
     }
 
@@ -65,11 +77,7 @@ impl ClawMachine {
         let b_presses = (prize_x - (a_presses * self.button_a.x)) / self.button_b.x;
 
         let y_result = a_presses * self.button_a.y + b_presses * self.button_b.y;
-        if y_result == prize_y {
-            Some((a_presses, b_presses))
-        } else {
-            None
-        }
+        (y_result == prize_y).then_some((a_presses, b_presses))
     }
 
     fn tokens(&self, offset: i64) -> Option<i64> {

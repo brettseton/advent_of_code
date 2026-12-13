@@ -13,23 +13,37 @@ impl PrintQueue {
     fn parse(input: &str) -> Self {
         let mut parts = input.split("\n\n");
 
-        let rules_str = parts.next().unwrap();
+        let rules_str = parts.next().expect("input starts with the rules section");
         let rules: Vec<(i32, i32)> = rules_str
             .lines()
             .filter(|line| !line.is_empty())
             .map(|line| {
                 let mut nums = line.split('|');
-                let before = nums.next().unwrap().parse().unwrap();
-                let after = nums.next().unwrap().parse().unwrap();
+                let before = nums
+                    .next()
+                    .expect("every rule has a before page")
+                    .parse()
+                    .expect("rule pages are integers");
+                let after = nums
+                    .next()
+                    .expect("every rule has an after page")
+                    .parse()
+                    .expect("rule pages are integers");
                 (before, after)
             })
             .collect();
 
-        let updates_str = parts.next().unwrap();
+        let updates_str = parts
+            .next()
+            .expect("input has an updates section after the rules");
         let updates: Vec<Vec<i32>> = updates_str
             .lines()
             .filter(|line| !line.is_empty())
-            .map(|line| line.split(',').map(|n| n.parse().unwrap()).collect())
+            .map(|line| {
+                line.split(',')
+                    .map(|n| n.parse().expect("update pages are integers"))
+                    .collect()
+            })
             .collect();
 
         Self { rules, updates }
@@ -83,7 +97,9 @@ impl PrintQueue {
 
             if let Some(neighbors) = graph.get(&node) {
                 for &next in neighbors {
-                    *in_degree.get_mut(&next).unwrap() -= 1;
+                    *in_degree
+                        .get_mut(&next)
+                        .expect("every page in a rule has an in-degree entry") -= 1;
                     if in_degree[&next] == 0 {
                         queue.push(next);
                     }

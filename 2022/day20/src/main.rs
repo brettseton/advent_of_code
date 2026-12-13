@@ -16,7 +16,7 @@ impl Mixer {
         let values: Vec<i64> = input
             .lines()
             .filter(|l| !l.is_empty())
-            .map(|l| l.trim().parse::<i64>().unwrap() * key)
+            .map(|l| l.trim().parse::<i64>().expect("every line is an integer") * key)
             .collect();
         let order: Vec<u16> = (0..u16::try_from(values.len()).expect("ids fit in u16")).collect();
         let mut mixer = Mixer {
@@ -50,7 +50,7 @@ impl Mixer {
             let within = self.blocks[block]
                 .iter()
                 .position(|&x| usize::from(x) == id)
-                .unwrap();
+                .expect("every id lives in the block recorded for it");
             let before: usize = self.blocks[..block].iter().map(Vec::len).sum();
             self.blocks[block].remove(within);
 
@@ -82,7 +82,7 @@ impl Mixer {
         let zero = order
             .iter()
             .position(|&id| self.values[usize::from(id)] == 0)
-            .unwrap();
+            .expect("the input contains a zero");
         [1000, 2000, 3000]
             .iter()
             .map(|offset| self.values[usize::from(order[(zero + offset) % n])])

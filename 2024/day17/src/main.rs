@@ -34,8 +34,9 @@ impl Computer {
             .ok_or("Missing program line")
             .and_then(|nums| {
                 nums.split(',')
-                    .map(|n| n.parse().map_err(|_| "Invalid program number"))
-                    .collect::<Result<Vec<u64>, _>>()
+                    .map(|n| n.parse().ok())
+                    .collect::<Option<Vec<u64>>>()
+                    .ok_or("Invalid program number")
             })
             .expect("Failed to parse program");
 
@@ -139,7 +140,9 @@ impl Computer {
             if out.len() == new_a.len() && out[0] == self.program[self.program.len() - out.len()] {
                 new_a.push(0);
             } else {
-                let mut last_value = new_a.last_mut().unwrap();
+                let mut last_value = new_a
+                    .last_mut()
+                    .expect("the candidate digit list is never empty while searching");
                 *last_value += 1;
                 while *last_value == 8 {
                     new_a.pop();

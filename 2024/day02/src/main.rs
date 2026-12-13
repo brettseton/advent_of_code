@@ -68,7 +68,7 @@ impl ReportAnalyzer {
             .map(|line| {
                 let levels = line
                     .split_whitespace()
-                    .map(|n| n.parse::<i32>().unwrap())
+                    .map(|n| n.parse::<i32>().expect("every level is an integer"))
                     .collect();
                 Report::new(levels)
             })

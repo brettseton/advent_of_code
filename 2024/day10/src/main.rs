@@ -11,7 +11,11 @@ impl TopoMap {
     fn parse(input: &str) -> Self {
         let grid = input
             .lines()
-            .map(|line| line.chars().map(|c| c.to_digit(10).unwrap()).collect())
+            .map(|line| {
+                line.chars()
+                    .map(|c| c.to_digit(10).expect("map cells are digits"))
+                    .collect()
+            })
             .collect();
         Self { grid }
     }

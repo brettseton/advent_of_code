@@ -248,10 +248,13 @@ struct Puzzle {
 impl Puzzle {
     fn parse(input: &str, wide_boxes: bool) -> Self {
         let mut parts = input.split("\n\n");
-        let warehouse = Warehouse::from_map(parts.next().unwrap(), wide_boxes);
+        let warehouse = Warehouse::from_map(
+            parts.next().expect("input starts with the warehouse map"),
+            wide_boxes,
+        );
         let moves = parts
             .next()
-            .unwrap()
+            .expect("the moves follow the warehouse map")
             .chars()
             .filter(|c| "^v<>".contains(*c))
             .collect();

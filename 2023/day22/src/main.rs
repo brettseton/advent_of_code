@@ -48,11 +48,13 @@ struct Point3D {
 
 impl Point3D {
     fn parse(input: &str) -> Self {
-        let mut coords = input.split(',').map(|c| c.trim().parse().unwrap());
+        let mut coords = input
+            .split(',')
+            .map(|c| c.trim().parse().expect("coordinate is a number"));
         let point = Self {
-            x: coords.next().unwrap(),
-            y: coords.next().unwrap(),
-            z: coords.next().unwrap(),
+            x: coords.next().expect("point has three coordinates"),
+            y: coords.next().expect("point has three coordinates"),
+            z: coords.next().expect("point has three coordinates"),
         };
         assert!(coords.next().is_none(), "bad point {input:?}");
         point

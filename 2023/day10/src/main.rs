@@ -37,12 +37,10 @@ impl PipeMap {
     }
 
     fn get(&self, x: usize, y: usize) -> Option<u8> {
-        if x < self.map_width && y < self.map_height {
+        (x < self.map_width && y < self.map_height).then(|| {
             let index = self.get_1d(x, y);
-            Some(self.map[index])
-        } else {
-            None
-        }
+            self.map[index]
+        })
     }
 
     fn get_1d(&self, x: usize, y: usize) -> usize {
@@ -67,7 +65,7 @@ impl PipeMap {
         let first_neighbor = self
             .get_start_neighbors(&self.start_location)
             .next()
-            .unwrap();
+            .expect("the start tile has a connected neighbor");
 
         search_queue.push_back((first_neighbor, self.start_location.clone()));
 
@@ -95,7 +93,7 @@ impl PipeMap {
         }
 
         // Pick's theorem https://en.wikipedia.org/wiki/Pick%27s_theorem
-        let loop_length = visited_map.iter().max().unwrap() + 1;
+        let loop_length = visited_map.iter().max().expect("the grid is not empty") + 1;
         area.abs() / 2 + 1 - loop_length / 2
     }
 

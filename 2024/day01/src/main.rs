@@ -12,10 +12,12 @@ impl LocationLists {
         let mut right = Vec::new();
 
         for line in input.lines() {
-            let mut numbers = line.split_whitespace().map(|n| n.parse::<i32>().unwrap());
+            let mut numbers = line
+                .split_whitespace()
+                .map(|n| n.parse::<i32>().expect("every token is an integer"));
 
-            left.push(numbers.next().unwrap());
-            right.push(numbers.next().unwrap());
+            left.push(numbers.next().expect("every line has a left number"));
+            right.push(numbers.next().expect("every line has a right number"));
         }
 
         Self { left, right }

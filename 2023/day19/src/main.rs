@@ -68,7 +68,7 @@ impl<'a> Rule<'a> {
             condition: Some(Condition {
                 variable: PartRange::variable_index(variable),
                 is_less,
-                amount: usize::from_str(amount).unwrap(),
+                amount: usize::from_str(amount).expect("rule amount is a number"),
             }),
             destination,
         }
@@ -88,20 +88,21 @@ impl<'a> Machine<'a> {
         let mut rules = Vec::new();
         let workflows: Vec<Workflow> = split
             .nth(0)
-            .unwrap()
+            .expect("input has a workflows section")
             .lines()
             .filter(|s| !s.is_empty())
             .map(|line| Workflow::parse(line, &mut rules))
             .collect();
         let input_conditions: Vec<[usize; 4]> = split
             .nth(0)
-            .unwrap()
+            .expect("input has a parts section")
             .lines()
             .map(|s| {
                 let mut values = [0; 4];
                 for n in s.trim_start_matches('{').trim_end_matches('}').split(',') {
-                    let (name, value) = n.split_once('=').unwrap();
-                    values[PartRange::variable_index(name)] = usize::from_str(value).unwrap();
+                    let (name, value) = n.split_once('=').expect("each part rating is name=value");
+                    values[PartRange::variable_index(name)] =
+                        usize::from_str(value).expect("part rating is a number");
                 }
                 values
             })
@@ -226,12 +227,12 @@ impl<'a> Workflow<'a> {
     fn parse(input: &'a str, rules: &mut Vec<Rule<'a>>) -> Self {
         let mut split = input.split('{');
 
-        let label = split.next().unwrap();
+        let label = split.next().expect("workflow has a label");
         let start = rules.len();
         rules.extend(
             split
                 .next()
-                .unwrap()
+                .expect("workflow has a rule list in braces")
                 .trim_end_matches('}')
                 .split(',')
                 .map(Rule::parse),

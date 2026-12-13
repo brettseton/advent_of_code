@@ -137,8 +137,8 @@ impl Grid {
 impl Index<Coord> for Grid {
     type Output = Cell;
 
-    fn index(&self, coord: Coord) -> &Self::Output {
-        &self.cells[coord.row.cast_unsigned()][coord.col.cast_unsigned()]
+    fn index(&self, index: Coord) -> &Self::Output {
+        &self.cells[index.row.cast_unsigned()][index.col.cast_unsigned()]
     }
 }
 
