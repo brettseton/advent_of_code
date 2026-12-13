@@ -1,140 +1,193 @@
-use std::collections::{HashMap, HashSet};
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-#[derive(Debug)]
+const LETTERS: usize = 26;
+const NODE_COUNT: usize = LETTERS * LETTERS;
+const WORDS: usize = NODE_COUNT.div_ceil(64);
+
+#[derive(Clone, Copy, Default)]
+struct NodeSet([u64; WORDS]);
+
+impl NodeSet {
+    fn insert(&mut self, node: usize) {
+        self.0[node / 64] |= 1 << (node % 64);
+    }
+
+    fn remove(&mut self, node: usize) {
+        self.0[node / 64] &= !(1 << (node % 64));
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.iter().all(|&word| word == 0)
+    }
+
+    fn intersect(&self, other: &Self) -> Self {
+        let mut out = [0; WORDS];
+        for (slot, (a, b)) in out.iter_mut().zip(self.0.iter().zip(&other.0)) {
+            *slot = a & b;
+        }
+        Self(out)
+    }
+
+    fn union(&self, other: &Self) -> Self {
+        let mut out = [0; WORDS];
+        for (slot, (a, b)) in out.iter_mut().zip(self.0.iter().zip(&other.0)) {
+            *slot = a | b;
+        }
+        Self(out)
+    }
+
+    fn count(&self) -> u32 {
+        self.0.iter().map(|word| word.count_ones()).sum()
+    }
+
+    fn iter(&self) -> impl Iterator<Item = usize> + '_ {
+        self.0.iter().enumerate().flat_map(|(index, &word)| {
+            let mut remaining = word;
+            std::iter::from_fn(move || {
+                if remaining == 0 {
+                    return None;
+                }
+                let bit = remaining.trailing_zeros() as usize;
+                remaining &= remaining - 1;
+                Some(index * 64 + bit)
+            })
+        })
+    }
+}
+
 struct Graph {
-    adjacency_list: HashMap<String, HashSet<String>>,
+    neighbours: Vec<NodeSet>,
+    present: NodeSet,
 }
 
 impl Graph {
-    fn new(input: &str) -> Self {
-        let mut adjacency_list: HashMap<String, HashSet<String>> = HashMap::new();
+    fn parse(input: &str) -> Self {
+        let mut neighbours = vec![NodeSet::default(); NODE_COUNT];
+        let mut present = NodeSet::default();
 
         for line in input.lines() {
-            let (a, b) = line.split_once('-').unwrap();
-            adjacency_list
-                .entry(a.to_string())
-                .or_default()
-                .insert(b.to_string());
-            adjacency_list
-                .entry(b.to_string())
-                .or_default()
-                .insert(a.to_string());
+            let bytes = line.as_bytes();
+            assert!(bytes.len() == 5 && bytes[2] == b'-');
+            let a = Self::node_id(&bytes[0..2]);
+            let b = Self::node_id(&bytes[3..5]);
+            neighbours[a].insert(b);
+            neighbours[b].insert(a);
+            present.insert(a);
+            present.insert(b);
         }
 
-        Self { adjacency_list }
+        Self {
+            neighbours,
+            present,
+        }
     }
 
-    fn find_triangles(&self) -> Vec<Vec<String>> {
-        let mut triangles = Vec::new();
-        let nodes: Vec<&String> = self.adjacency_list.keys().collect();
+    fn node_id(name: &[u8]) -> usize {
+        assert!(name.iter().all(u8::is_ascii_lowercase));
+        (name[0] - b'a') as usize * LETTERS + (name[1] - b'a') as usize
+    }
 
-        for i in 0..nodes.len() {
-            for j in (i + 1)..nodes.len() {
-                if !self.adjacency_list[nodes[i]].contains(nodes[j]) {
-                    continue;
-                }
+    fn node_name(node: usize) -> [char; 2] {
+        [
+            (b'a' + (node / LETTERS) as u8) as char,
+            (b'a' + (node % LETTERS) as u8) as char,
+        ]
+    }
 
-                for k in (j + 1)..nodes.len() {
-                    if self.adjacency_list[nodes[i]].contains(nodes[k])
-                        && self.adjacency_list[nodes[j]].contains(nodes[k])
-                    {
-                        let mut triangle =
-                            vec![nodes[i].clone(), nodes[j].clone(), nodes[k].clone()];
-                        triangle.sort();
-                        triangles.push(triangle);
-                    }
-                }
+    fn starts_with_t(node: usize) -> bool {
+        node / LETTERS == (b't' - b'a') as usize
+    }
+
+    fn count_triangles_with_t(&self) -> usize {
+        let mut count = 0;
+        for a in self.present.iter() {
+            for b in self.neighbours[a].iter().filter(|&b| b > a) {
+                let common = self.neighbours[a].intersect(&self.neighbours[b]);
+                count += common
+                    .iter()
+                    .filter(|&c| c > b)
+                    .filter(|&c| {
+                        Self::starts_with_t(a) || Self::starts_with_t(b) || Self::starts_with_t(c)
+                    })
+                    .count();
             }
         }
-
-        triangles
+        count
     }
 
-    fn create_adjacency_matrix(&self) -> (Vec<Vec<bool>>, Vec<String>) {
-        let nodes: Vec<String> = self.adjacency_list.keys().cloned().collect();
-        let n = nodes.len();
-        let mut matrix = vec![vec![false; n]; n];
-
-        for i in 0..n {
-            for j in 0..n {
-                if i != j {
-                    matrix[i][j] = self.adjacency_list[&nodes[i]].contains(&nodes[j]);
-                }
-            }
-        }
-
-        (matrix, nodes)
-    }
-
-    fn branch_and_bound(
-        pos: usize,
-        current: &mut Vec<usize>,
-        max_clique: &mut Vec<usize>,
-        adj_matrix: &[Vec<bool>],
-        n: usize,
+    fn expand(
+        &self,
+        clique: &mut Vec<usize>,
+        mut candidates: NodeSet,
+        mut excluded: NodeSet,
+        best: &mut Vec<usize>,
     ) {
-        if current.len() + (n - pos) <= max_clique.len() {
-            return;
-        }
-
-        if pos == n {
-            if current.len() > max_clique.len() {
-                max_clique.clear();
-                max_clique.extend(current.iter());
+        if candidates.is_empty() {
+            if excluded.is_empty() && clique.len() > best.len() {
+                best.clone_from(clique);
             }
             return;
         }
-
-        if current.iter().all(|&i| adj_matrix[i][pos]) {
-            current.push(pos);
-            Self::branch_and_bound(pos + 1, current, max_clique, adj_matrix, n);
-            current.pop();
+        if clique.len() + candidates.count() as usize <= best.len() {
+            return;
         }
 
-        Self::branch_and_bound(pos + 1, current, max_clique, adj_matrix, n);
+        let pivot = candidates
+            .union(&excluded)
+            .iter()
+            .max_by_key(|&node| candidates.intersect(&self.neighbours[node]).count())
+            .expect("candidates is non-empty");
+        let mut branches = candidates;
+        for node in self.neighbours[pivot].iter() {
+            branches.remove(node);
+        }
+
+        for node in branches.iter() {
+            clique.push(node);
+            self.expand(
+                clique,
+                candidates.intersect(&self.neighbours[node]),
+                excluded.intersect(&self.neighbours[node]),
+                best,
+            );
+            clique.pop();
+            candidates.remove(node);
+            excluded.insert(node);
+        }
     }
 
-    fn find_largest_clique(&self) -> Vec<String> {
-        let (adj_matrix, nodes) = self.create_adjacency_matrix();
-        let mut current = Vec::new();
-        let mut max_indices = Vec::new();
-        let n = nodes.len();
+    fn largest_clique(&self) -> Vec<usize> {
+        let mut best = Vec::new();
+        self.expand(&mut Vec::new(), self.present, NodeSet::default(), &mut best);
+        best.sort_unstable();
+        best
+    }
 
-        Self::branch_and_bound(0, &mut current, &mut max_indices, &adj_matrix, n);
-
-        max_indices.iter().map(|&i| nodes[i].clone()).collect()
+    fn largest_clique_password(&self) -> String {
+        let names: Vec<String> = self
+            .largest_clique()
+            .into_iter()
+            .map(|node| Self::node_name(node).iter().collect())
+            .collect();
+        names.join(",")
     }
 }
 
 fn part1(input: &str) -> i32 {
-    let graph = Graph::new(input);
-    let triangles = graph.find_triangles();
-
-    triangles
-        .iter()
-        .filter(|triangle| triangle.iter().any(|node| node.starts_with('t')))
-        .count() as i32
+    Graph::parse(input).count_triangles_with_t() as i32
 }
 
 fn part2(input: &str) -> String {
-    let graph = Graph::new(input);
-    let mut clique = graph.find_largest_clique();
-    clique.sort();
-    clique.join(",")
+    Graph::parse(input).largest_clique_password()
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -143,29 +196,24 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 7);
+        assert_eq!(part1(TEST_INPUT_1), 7);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 1240);
+        assert_eq!(part1(TEST_INPUT_2), 1240);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), "co,de,ka,ta");
+        assert_eq!(part2(TEST_INPUT_1), "co,de,ka,ta");
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), "am,aq,by,ge,gf,ie,mr,mt,rw,sn,te,yi,zb");
+        assert_eq!(
+            part2(TEST_INPUT_2),
+            "am,aq,by,ge,gf,ie,mr,mt,rw,sn,te,yi,zb"
+        );
     }
 }

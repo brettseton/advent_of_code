@@ -1,5 +1,3 @@
-use std::str::FromStr;
-
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
@@ -29,18 +27,14 @@ struct Blueprint {
     max_robots: [i32; Resource::COUNT],
 }
 
-impl FromStr for Blueprint {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+impl Blueprint {
+    fn parse(s: &str) -> Self {
         let nums: Vec<i32> = s
             .split(|c: char| !c.is_numeric())
             .filter_map(|s| s.parse().ok())
             .collect();
 
-        if nums.len() < 7 {
-            return Err(format!("Invalid blueprint string: {}", s));
-        }
+        assert!(nums.len() >= 7, "Invalid blueprint string: {s}");
 
         let mut costs = [[0; Resource::COUNT]; Resource::COUNT];
         costs[Resource::Ore as usize][Resource::Ore as usize] = nums[1];
@@ -55,19 +49,36 @@ impl FromStr for Blueprint {
             max_robots[res_idx] = costs.iter().map(|c| c[res_idx]).max().unwrap_or(0);
         }
 
-        Ok(Self {
+        Self {
             id: nums[0],
             costs,
             max_robots,
-        })
+        }
     }
-}
 
-impl Blueprint {
     fn solve(&self, time_limit: i32) -> i32 {
         let mut max_geodes = 0;
         self.dfs(State::initial(time_limit), &mut max_geodes);
         max_geodes
+    }
+
+    fn optimistic_geodes(&self, state: &State) -> i32 {
+        let geode_costs = &self.costs[Resource::Geode as usize];
+        let obsidian_cost = geode_costs[Resource::Obsidian as usize];
+        let mut obsidian = state.resources[Resource::Obsidian as usize];
+        let mut geodes = state.resources[Resource::Geode as usize];
+        let mut geode_robots = state.robots[Resource::Geode as usize];
+        for obsidian_robots in
+            (state.robots[Resource::Obsidian as usize]..).take(state.time as usize)
+        {
+            geodes += geode_robots;
+            if obsidian >= obsidian_cost {
+                obsidian -= obsidian_cost;
+                geode_robots += 1;
+            }
+            obsidian += obsidian_robots;
+        }
+        geodes
     }
 
     fn dfs(&self, state: State, max_geodes: &mut i32) {
@@ -78,8 +89,7 @@ impl Blueprint {
             return;
         }
 
-        let max_possible = current_max_at_end + (state.time * (state.time - 1)) / 2;
-        if max_possible <= *max_geodes {
+        if self.optimistic_geodes(&state) <= *max_geodes {
             return;
         }
 
@@ -101,6 +111,32 @@ impl Blueprint {
                 }
             }
         }
+    }
+}
+
+struct Blueprints(Vec<Blueprint>);
+
+impl Blueprints {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .split("Blueprint ")
+                .filter(|s| !s.trim().is_empty())
+                .map(Blueprint::parse)
+                .collect(),
+        )
+    }
+
+    fn quality_sum(&self, time_limit: i32) -> i32 {
+        self.0.iter().map(|bp| bp.id * bp.solve(time_limit)).sum()
+    }
+
+    fn geode_product(&self, time_limit: i32) -> i32 {
+        self.0
+            .iter()
+            .take(3)
+            .map(|bp| bp.solve(time_limit))
+            .product()
     }
 }
 
@@ -155,32 +191,18 @@ impl State {
     }
 }
 
-fn parse_blueprints(input: &str) -> Vec<Blueprint> {
-    input
-        .split("Blueprint ")
-        .filter(|s| !s.trim().is_empty())
-        .filter_map(|s| s.parse().ok())
-        .collect()
-}
-
 fn part1(input: &str) -> i32 {
-    parse_blueprints(input)
-        .iter()
-        .map(|bp| bp.id * bp.solve(24))
-        .sum()
+    Blueprints::parse(input).quality_sum(24)
 }
 
 fn part2(input: &str) -> i32 {
-    parse_blueprints(input)
-        .iter()
-        .take(3)
-        .map(|bp| bp.solve(32))
-        .product()
+    Blueprints::parse(input).geode_product(32)
 }
 
 fn main() {
     println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
     println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
     println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
     println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }

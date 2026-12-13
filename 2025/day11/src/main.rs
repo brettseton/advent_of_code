@@ -4,29 +4,24 @@ const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 const TEST_INPUT_3: &str = include_str!("../input/test3.txt");
 
-fn parse_graph(input: &str) -> HashMap<&str, Vec<&str>> {
-    let mut graph = HashMap::new();
-    for line in input.lines() {
-        let parts: Vec<&str> = line.split(':').collect();
-        if parts.len() != 2 {
-            continue;
+struct Network<'a>(HashMap<&'a str, Vec<&'a str>>);
+
+impl<'a> Network<'a> {
+    fn parse(input: &'a str) -> Self {
+        let mut graph = HashMap::new();
+        for line in input.lines() {
+            let parts: Vec<&str> = line.split(':').collect();
+            if parts.len() != 2 {
+                continue;
+            }
+            let device = parts[0].trim();
+            let outputs: Vec<&str> = parts[1].split_whitespace().collect();
+            graph.insert(device, outputs);
         }
-        let device = parts[0].trim();
-        let outputs: Vec<&str> = parts[1].split_whitespace().collect();
-        graph.insert(device, outputs);
+        Self(graph)
     }
-    graph
-}
 
-fn part1(input: &str) -> i32 {
-    let graph = parse_graph(input);
-
-    fn count_paths(
-        graph: &HashMap<&str, Vec<&str>>,
-        current: &str,
-        target: &str,
-        visited: &mut HashSet<String>,
-    ) -> i32 {
+    fn count_paths(&self, current: &str, target: &str, visited: &mut HashSet<String>) -> i32 {
         if current == target {
             return 1;
         }
@@ -39,9 +34,9 @@ fn part1(input: &str) -> i32 {
         visited.insert(key.clone());
         let mut count = 0;
 
-        if let Some(neighbors) = graph.get(current) {
+        if let Some(neighbors) = self.0.get(current) {
             for neighbor in neighbors {
-                count += count_paths(graph, neighbor, target, visited);
+                count += self.count_paths(neighbor, target, visited);
             }
         }
 
@@ -49,19 +44,8 @@ fn part1(input: &str) -> i32 {
         count
     }
 
-    let mut visited = HashSet::new();
-    count_paths(&graph, "you", "out", &mut visited)
-}
-
-fn part2(input: &str) -> i64 {
-    let graph = parse_graph(input);
-
-    if !graph.contains_key("svr") || !graph.contains_key("dac") || !graph.contains_key("fft") {
-        return 0;
-    }
-
     fn count_paths_memoized(
-        graph: &HashMap<&str, Vec<&str>>,
+        &self,
         start: &str,
         target: &str,
         visited: &mut HashSet<String>,
@@ -83,9 +67,9 @@ fn part2(input: &str) -> i64 {
         visited.insert(key.clone());
         let mut count = 0i128;
 
-        if let Some(neighbors) = graph.get(start) {
+        if let Some(neighbors) = self.0.get(start) {
             for neighbor in neighbors {
-                count += count_paths_memoized(graph, neighbor, target, visited, memo);
+                count += self.count_paths_memoized(neighbor, target, visited, memo);
             }
         }
 
@@ -94,24 +78,39 @@ fn part2(input: &str) -> i64 {
         count
     }
 
-    let compute_segment = |start: &str, target: &str| -> i128 {
+    fn segment_paths(&self, start: &str, target: &str) -> i128 {
         let mut memo = HashMap::new();
         let mut visited = HashSet::new();
-        count_paths_memoized(&graph, start, target, &mut visited, &mut memo)
-    };
+        self.count_paths_memoized(start, target, &mut visited, &mut memo)
+    }
 
-    // Compute all path segments
-    // Paths: (svr->dac->fft->out) + (svr->fft->dac->out)
-    let dac_out = compute_segment("dac", "out");
-    let fft_dac = compute_segment("fft", "dac");
-    let svr_fft = compute_segment("svr", "fft");
-    let fft_out = compute_segment("fft", "out");
-    let dac_fft = compute_segment("dac", "fft");
-    let svr_dac = compute_segment("svr", "dac");
+    fn you_to_out_paths(&self) -> i32 {
+        self.count_paths("you", "out", &mut HashSet::new())
+    }
 
-    // Combine segments: (svr_dac * dac_fft * fft_out) + (svr_fft * fft_dac * dac_out)
-    let result = (svr_dac * dac_fft * fft_out) + (svr_fft * fft_dac * dac_out);
-    result as i64
+    fn server_paths_through_dac_and_fft(&self) -> i64 {
+        if !self.0.contains_key("svr") || !self.0.contains_key("dac") || !self.0.contains_key("fft")
+        {
+            return 0;
+        }
+
+        let dac_out = self.segment_paths("dac", "out");
+        let fft_dac = self.segment_paths("fft", "dac");
+        let svr_fft = self.segment_paths("svr", "fft");
+        let fft_out = self.segment_paths("fft", "out");
+        let dac_fft = self.segment_paths("dac", "fft");
+        let svr_dac = self.segment_paths("svr", "dac");
+
+        ((svr_dac * dac_fft * fft_out) + (svr_fft * fft_dac * dac_out)) as i64
+    }
+}
+
+fn part1(input: &str) -> i32 {
+    Network::parse(input).you_to_out_paths()
+}
+
+fn part2(input: &str) -> i64 {
+    Network::parse(input).server_paths_through_dac_and_fft()
 }
 
 fn main() {

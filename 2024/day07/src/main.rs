@@ -1,25 +1,24 @@
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
+
 #[derive(Debug)]
 struct Expression {
     target: i64,
     numbers: Vec<i64>,
 }
 
-fn parse_line(line: &str) -> Expression {
-    let parts: Vec<&str> = line.split(':').collect();
-    let target = parts[0].trim().parse().unwrap();
-    let numbers: Vec<i64> = parts[1]
-        .split_whitespace()
-        .map(|n| n.parse().unwrap())
-        .collect();
-    Expression {
-        target: target,
-        numbers: numbers,
+impl Expression {
+    fn parse(line: &str) -> Self {
+        let parts: Vec<&str> = line.split(':').collect();
+        let target = parts[0].trim().parse().unwrap();
+        let numbers: Vec<i64> = parts[1]
+            .split_whitespace()
+            .map(|n| n.parse().unwrap())
+            .collect();
+        Self { target, numbers }
     }
-}
 
-fn can_make_target_part1(expr: &Expression) -> bool {
-    fn recurse(target: i64, nums: &[i64]) -> bool {
+    fn reachable_with_add_mul(target: i64, nums: &[i64]) -> bool {
         if nums.len() == 1 {
             return nums[0] == target;
         }
@@ -27,21 +26,18 @@ fn can_make_target_part1(expr: &Expression) -> bool {
         let last = nums[nums.len() - 1];
         let remaining = &nums[..nums.len() - 1];
 
-        if target % last == 0 && recurse(target / last, remaining) {
+        if target % last == 0 && Self::reachable_with_add_mul(target / last, remaining) {
             return true;
         }
 
-        if target > last && recurse(target - last, remaining) {
+        if target > last && Self::reachable_with_add_mul(target - last, remaining) {
             return true;
         }
 
         false
     }
-    recurse(expr.target, &expr.numbers)
-}
 
-fn can_make_target_part2(expr: &Expression) -> bool {
-    fn recurse(target: i64, nums: &[i64]) -> bool {
+    fn reachable_with_concat(target: i64, nums: &[i64]) -> bool {
         if nums.len() == 1 {
             return nums[0] == target;
         }
@@ -49,7 +45,7 @@ fn can_make_target_part2(expr: &Expression) -> bool {
         let last = nums[nums.len() - 1];
         let remaining = &nums[..nums.len() - 1];
 
-        if target % last == 0 && recurse(target / last, remaining) {
+        if target % last == 0 && Self::reachable_with_concat(target / last, remaining) {
             return true;
         }
 
@@ -63,57 +59,81 @@ fn can_make_target_part2(expr: &Expression) -> bool {
             }
         }
 
-        if target > last && (target - last) % divisor == 0 && recurse(target / divisor, remaining) {
+        if target > last
+            && (target - last) % divisor == 0
+            && Self::reachable_with_concat(target / divisor, remaining)
+        {
             return true;
         }
 
-        if target > last && recurse(target - last, remaining) {
+        if target > last && Self::reachable_with_concat(target - last, remaining) {
             return true;
         }
 
         false
     }
-    recurse(expr.target, &expr.numbers)
+
+    fn can_make_target_part1(&self) -> bool {
+        Self::reachable_with_add_mul(self.target, &self.numbers)
+    }
+
+    fn can_make_target_part2(&self) -> bool {
+        Self::reachable_with_concat(self.target, &self.numbers)
+    }
+}
+
+struct Calibration {
+    expressions: Vec<Expression>,
+}
+
+impl Calibration {
+    fn parse(input: &str) -> Self {
+        Self {
+            expressions: input.lines().map(Expression::parse).collect(),
+        }
+    }
+
+    fn total_with_add_mul(&self) -> i64 {
+        self.expressions
+            .iter()
+            .map(|expr| {
+                if expr.can_make_target_part1() {
+                    expr.target
+                } else {
+                    0
+                }
+            })
+            .sum()
+    }
+
+    fn total_with_concat(&self) -> i64 {
+        self.expressions
+            .iter()
+            .map(|expr| {
+                if expr.can_make_target_part2() {
+                    expr.target
+                } else {
+                    0
+                }
+            })
+            .sum()
+    }
 }
 
 fn part1(input: &str) -> i64 {
-    input
-        .lines()
-        .map(|line| {
-            let expr = parse_line(line);
-            if can_make_target_part1(&expr) {
-                expr.target
-            } else {
-                0
-            }
-        })
-        .sum()
+    Calibration::parse(input).total_with_add_mul()
 }
 
 fn part2(input: &str) -> i64 {
-    input
-        .lines()
-        .map(|line| {
-            let expr = parse_line(line);
-            if can_make_target_part2(&expr) {
-                expr.target
-            } else {
-                0
-            }
-        })
-        .sum()
+    Calibration::parse(input).total_with_concat()
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -122,29 +142,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 3749);
+        assert_eq!(part1(TEST_INPUT_1), 3749);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 4122618559853);
+        assert_eq!(part1(TEST_INPUT_2), 4122618559853);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 11387);
+        assert_eq!(part2(TEST_INPUT_1), 11387);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 227615740238334);
+        assert_eq!(part2(TEST_INPUT_2), 227615740238334);
     }
 }

@@ -1,192 +1,116 @@
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-#[derive(Debug, Clone, Copy)]
-struct Point {
+const TREE_RUN: u32 = 21;
+const SEARCH_LIMIT: i32 = 10000;
+
+struct Robot {
     x: i32,
     y: i32,
+    vx: i32,
+    vy: i32,
 }
 
-#[derive(Debug)]
-struct Robot {
-    pos: Point,
-    vel: Point,
+struct Room {
+    robots: Vec<Robot>,
+    width: i32,
+    height: i32,
 }
 
-fn parse_input(input: &str) -> (Vec<Robot>, Point) {
-    let mut lines = input.lines();
-    // Parse grid dimensions from first line
-    let dims: Vec<i32> = lines
-        .next()
-        .unwrap()
-        .split(',')
-        .map(|n| n.parse().unwrap())
-        .collect();
-    let bounds = Point {
-        x: dims[0],
-        y: dims[1],
-    };
-
-    // Parse robots
-    let robots = lines
-        .map(|line| {
-            let parts: Vec<&str> = line.split(' ').collect();
-            let pos: Vec<i32> = parts[0][2..]
-                .split(',')
-                .map(|n| n.parse().unwrap())
-                .collect();
-            let vel: Vec<i32> = parts[1][2..]
-                .split(',')
-                .map(|n| n.parse().unwrap())
-                .collect();
-            Robot {
-                pos: Point {
-                    x: pos[0],
-                    y: pos[1],
-                },
-                vel: Point {
-                    x: vel[0],
-                    y: vel[1],
-                },
-            }
-        })
-        .collect();
-
-    (robots, bounds)
-}
-
-fn simulate_step(robot: &mut Robot, bounds: Point) {
-    robot.pos.x = (robot.pos.x + robot.vel.x).rem_euclid(bounds.x);
-    robot.pos.y = (robot.pos.y + robot.vel.y).rem_euclid(bounds.y);
-}
-
-fn count_robots_in_quadrants(robots: &[Robot], bounds: Point) -> Vec<i32> {
-    let mut quadrants = vec![0; 4];
-    let mid_x = bounds.x / 2;
-    let mid_y = bounds.y / 2;
-
-    for robot in robots {
-        if robot.pos.x == mid_x || robot.pos.y == mid_y {
-            continue; // Skip robots on the middle lines
+impl Robot {
+    fn parse(line: &str) -> Robot {
+        let (pos, vel) = line.split_once(' ').unwrap();
+        let (x, y) = pos[2..].split_once(',').unwrap();
+        let (vx, vy) = vel[2..].split_once(',').unwrap();
+        Robot {
+            x: x.parse().unwrap(),
+            y: y.parse().unwrap(),
+            vx: vx.parse().unwrap(),
+            vy: vy.parse().unwrap(),
         }
+    }
 
-        let quadrant = match (robot.pos.x < mid_x, robot.pos.y < mid_y) {
-            (true, true) => 0,   // Top-left
-            (false, true) => 1,  // Top-right
-            (true, false) => 2,  // Bottom-left
-            (false, false) => 3, // Bottom-right
+    fn at(&self, t: i32, room: &Room) -> (i32, i32) {
+        (
+            (self.x + self.vx * t).rem_euclid(room.width),
+            (self.y + self.vy * t).rem_euclid(room.height),
+        )
+    }
+}
+
+impl Room {
+    fn parse(input: &str) -> Room {
+        let mut lines = input.lines();
+        let (width, height) = lines.next().unwrap().split_once(',').unwrap();
+        let room = Room {
+            robots: lines.map(Robot::parse).collect(),
+            width: width.parse().unwrap(),
+            height: height.parse().unwrap(),
         };
-        quadrants[quadrant] += 1;
-    }
-    quadrants
-}
-
-/// Detects if the robots have formed a tree-like pattern by checking for rows with 21 or more consecutive robots.
-/// This pattern emerges when robots align in a way that resembles a Christmas tree shape.
-///
-/// # Arguments
-/// * `robots` - A slice containing all robot positions
-/// * `bounds` - The boundaries of the grid (width and height)
-///
-/// # Returns
-/// * `true` if a tree pattern is detected (21+ consecutive robots in any row)
-/// * `false` otherwise
-fn detect_tree_pattern(robots: &[Robot], bounds: Point) -> bool {
-    // Create a grid to mark robot positions
-    let mut grid = vec![vec![false; bounds.x as usize]; bounds.y as usize];
-
-    // Mark robot positions in grid
-    for robot in robots {
-        grid[robot.pos.y as usize][robot.pos.x as usize] = true;
+        assert!(room.width <= 128);
+        room
     }
 
-    // Check each row for consecutive robots
-    for row in grid {
-        let mut current_consecutive = 0;
-        for has_robot in row {
-            if has_robot {
-                current_consecutive += 1;
-                if current_consecutive >= 21 {
-                    return true;
-                }
-            } else {
-                current_consecutive = 0;
+    fn safety_factor(&self, t: i32) -> i32 {
+        let mut quadrants = [0; 4];
+        let mid_x = self.width / 2;
+        let mid_y = self.height / 2;
+        for robot in &self.robots {
+            let (x, y) = robot.at(t, self);
+            if x == mid_x || y == mid_y {
+                continue;
             }
+            quadrants[usize::from(x > mid_x) + 2 * usize::from(y > mid_y)] += 1;
         }
+        quadrants.iter().product()
     }
 
-    false
+    fn rows_may_hold_run(&self, t: i32) -> bool {
+        let mut counts = vec![0u32; self.height as usize];
+        for robot in &self.robots {
+            counts[robot.at(t, self).1 as usize] += 1;
+        }
+        counts.iter().any(|&count| count >= TREE_RUN)
+    }
+
+    fn has_run(&self, t: i32) -> bool {
+        let mut rows = vec![0u128; self.height as usize];
+        for robot in &self.robots {
+            let (x, y) = robot.at(t, self);
+            rows[y as usize] |= 1 << x;
+        }
+        rows.iter().any(|&row| {
+            let pair = row & (row >> 1);
+            let quad = pair & (pair >> 2);
+            let octet = quad & (quad >> 4);
+            let sixteen = octet & (octet >> 8);
+            sixteen & (quad >> 16) & (row >> 20) != 0
+        })
+    }
+
+    fn first_tree_time(&self) -> Option<i32> {
+        let candidate_rows: Vec<bool> = (0..self.height)
+            .map(|t| self.rows_may_hold_run(t))
+            .collect();
+        (1..SEARCH_LIMIT)
+            .filter(|t| candidate_rows[(t % self.height) as usize])
+            .find(|&t| self.has_run(t))
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    let (mut robots, bounds) = parse_input(input);
-
-    // Simulate 100 seconds
-    for _ in 0..100 {
-        for robot in robots.iter_mut() {
-            simulate_step(robot, bounds);
-        }
-    }
-
-    // Calculate safety factor
-    let quadrants = count_robots_in_quadrants(&robots, bounds);
-    quadrants.iter().product()
+    Room::parse(input).safety_factor(100)
 }
 
-// output the iterations to a png and sort on file size to help find the tree
 fn part2(input: &str) -> i32 {
-    let (mut robots, bounds) = parse_input(input);
-
-    // Simulate until we find the tree pattern
-    for i in 1..10000 {
-        for robot in robots.iter_mut() {
-            simulate_step(robot, bounds);
-        }
-
-        let like_tree = detect_tree_pattern(&robots, bounds);
-        if like_tree {
-            //Create an image of the current state
-            let mut img = image::RgbImage::new(bounds.x as u32, bounds.y as u32);
-
-            // Fill background with black
-            for pixel in img.pixels_mut() {
-                *pixel = image::Rgb([0, 0, 0]);
-            }
-
-            // Draw robots as white pixels
-            for robot in &robots {
-                if robot.pos.x >= 0
-                    && robot.pos.x < bounds.x
-                    && robot.pos.y >= 0
-                    && robot.pos.y < bounds.y
-                {
-                    img.put_pixel(
-                        robot.pos.x as u32,
-                        robot.pos.y as u32,
-                        image::Rgb([255, 255, 255]),
-                    );
-                }
-            }
-
-            //Save the image to visualise the pattern
-            img.save(format!("output/iteration_{}.png", i))
-                .expect("Failed to save image");
-            return i;
-        }
-    }
-
-    -1 // Pattern not found within limit
+    Room::parse(input).first_tree_time().unwrap_or(-1)
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -195,22 +119,16 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 12);
+        assert_eq!(part1(TEST_INPUT_1), 12);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 217132650);
+        assert_eq!(part1(TEST_INPUT_2), 217132650);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 6516);
+        assert_eq!(part2(TEST_INPUT_2), 6516);
     }
 }

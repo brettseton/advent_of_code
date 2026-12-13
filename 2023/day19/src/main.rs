@@ -1,41 +1,7 @@
-use std::{fs, str::FromStr};
+use std::str::FromStr;
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let machine = Machine::new(&input);
-    return machine.get_accepted_sum();
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let machine = Machine::new(&input);
-    let part_range: Vec<PartRange> = vec![PartRange {
-        start_label: "in".to_string(),
-        start_x: 1,
-        finish_x: 4000,
-        start_m: 1,
-        finish_m: 4000,
-        start_a: 1,
-        finish_a: 4000,
-        start_s: 1,
-        finish_s: 4000,
-    }];
-    return machine.get_accepted_sum_range(&part_range);
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 #[derive(Clone)]
 struct PartRange {
@@ -51,34 +17,48 @@ struct PartRange {
 }
 
 impl PartRange {
-    pub fn get_range(&self, s: &str) -> (usize, usize) {
-        return match s {
+    fn full() -> Self {
+        Self {
+            start_x: 1,
+            finish_x: 4000,
+            start_m: 1,
+            finish_m: 4000,
+            start_a: 1,
+            finish_a: 4000,
+            start_s: 1,
+            finish_s: 4000,
+            start_label: "in".to_string(),
+        }
+    }
+
+    fn get_range(&self, s: &str) -> (usize, usize) {
+        match s {
             "x" => (self.start_x, self.finish_x),
             "m" => (self.start_m, self.finish_m),
             "a" => (self.start_a, self.finish_a),
             "s" => (self.start_s, self.finish_s),
             _ => panic!("no char"),
-        };
+        }
     }
 
-    pub fn set_start(&mut self, s: &str, v: usize) {
-        return match s {
+    fn set_start(&mut self, s: &str, v: usize) {
+        match s {
             "x" => self.start_x = v,
             "m" => self.start_m = v,
             "a" => self.start_a = v,
             "s" => self.start_s = v,
             _ => panic!("no char"),
-        };
+        }
     }
 
-    pub fn set_finish(&mut self, s: &str, v: usize) {
-        return match s {
+    fn set_finish(&mut self, s: &str, v: usize) {
+        match s {
             "x" => self.finish_x = v,
             "m" => self.finish_m = v,
             "a" => self.finish_a = v,
             "s" => self.finish_s = v,
             _ => panic!("no char"),
-        };
+        }
     }
 }
 
@@ -88,11 +68,42 @@ struct Machine {
 }
 
 impl Machine {
-    pub fn new(str: &str) -> Machine {
-        return Machine::from_str(str).expect("");
+    fn parse(input: &str) -> Self {
+        let mut split = input.split("\n\n");
+
+        let workflows: Vec<Workflow> = split
+            .nth(0)
+            .unwrap()
+            .lines()
+            .filter(|s| !s.is_empty())
+            .map(Workflow::parse)
+            .collect();
+        let input_conditions: Vec<Vec<(String, usize)>> = split
+            .nth(0)
+            .unwrap()
+            .lines()
+            .map(|s| {
+                s.trim_start_matches('{')
+                    .trim_end_matches('}')
+                    .split(',')
+                    .map(|n| {
+                        let mut split = n.split('=');
+                        (
+                            split.next().unwrap().to_string(),
+                            usize::from_str(split.next().unwrap()).unwrap(),
+                        )
+                    })
+                    .collect::<Vec<(String, usize)>>()
+            })
+            .collect();
+
+        Self {
+            workflows,
+            input_conditions,
+        }
     }
 
-    pub fn get_accepted_sum(&self) -> usize {
+    fn get_accepted_sum(&self) -> usize {
         let mut sum = 0;
 
         for input_condition in self.input_conditions.iter() {
@@ -101,10 +112,10 @@ impl Machine {
             }
         }
 
-        return sum;
+        sum
     }
 
-    pub fn is_accepted(&self, input_condition: &[(String, usize)]) -> bool {
+    fn is_accepted(&self, input_condition: &[(String, usize)]) -> bool {
         let mut current_label = "in";
 
         while let Some(workflow) = self.workflows.iter().find(|&x| x.label == current_label) {
@@ -148,10 +159,14 @@ impl Machine {
             }
         }
 
-        return current_label == "A";
+        current_label == "A"
     }
 
-    pub fn get_accepted_sum_range(&self, part_ranges: &[PartRange]) -> usize {
+    fn get_full_range_sum(&self) -> usize {
+        self.get_accepted_sum_range(&[PartRange::full()])
+    }
+
+    fn get_accepted_sum_range(&self, part_ranges: &[PartRange]) -> usize {
         let mut queue: Vec<PartRange> = part_ranges.to_vec();
         let mut result: Vec<PartRange> = vec![];
 
@@ -231,62 +246,19 @@ impl Machine {
             }
         }
 
-        let sum = result
+        result
             .iter()
             .map(|x| {
                 if x.start_label == "A" {
-                    return (x.finish_x - x.start_x + 1)
+                    (x.finish_x - x.start_x + 1)
                         * (x.finish_m - x.start_m + 1)
                         * (x.finish_a - x.start_a + 1)
-                        * (x.finish_s - x.start_s + 1);
+                        * (x.finish_s - x.start_s + 1)
+                } else {
+                    0
                 }
-                return 0;
             })
-            .sum::<usize>();
-
-        return sum;
-    }
-}
-
-#[derive(Debug)]
-struct MachineError;
-
-impl FromStr for Machine {
-    type Err = MachineError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut split = s.split("\n\n");
-
-        let workflows: Vec<Workflow> = split
-            .nth(0)
-            .unwrap()
-            .lines()
-            .filter(|s| !s.is_empty())
-            .map(Workflow::new)
-            .collect();
-        let input_conditions: Vec<Vec<(String, usize)>> = split
-            .nth(0)
-            .unwrap()
-            .lines()
-            .map(|s| {
-                s.trim_start_matches('{')
-                    .trim_end_matches('}')
-                    .split(',')
-                    .map(|n| {
-                        let mut split = n.split('=');
-                        return (
-                            split.nth(0).unwrap().to_string(),
-                            usize::from_str(split.nth(0).unwrap()).unwrap(),
-                        );
-                    })
-                    .collect::<Vec<(String, usize)>>()
-            })
-            .collect();
-
-        return Ok(Machine {
-            workflows,
-            input_conditions,
-        });
+            .sum::<usize>()
     }
 }
 
@@ -296,64 +268,66 @@ struct Workflow {
 }
 
 impl Workflow {
-    pub fn new(str: &str) -> Workflow {
-        return Workflow::from_str(str).expect("");
-    }
-}
+    fn parse(input: &str) -> Self {
+        let mut split = input.split('{');
 
-#[derive(Debug)]
-struct WorkflowError;
-
-impl FromStr for Workflow {
-    type Err = WorkflowError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.is_empty() {
-            return Err(WorkflowError);
-        }
-
-        let mut split = s.split('{');
-
-        let label = split.nth(0).unwrap().to_string();
+        let label = split.next().unwrap().to_string();
         let rules = split
-            .nth(0)
+            .next()
             .unwrap()
             .trim_end_matches('}')
             .split(',')
-            .map(|s| {
-                let mut split = s.split(':');
+            .map(|rule| {
+                let mut split = rule.split(':');
 
-                let condition = split.nth(0).unwrap().to_string();
-                let destination = split.nth(0).map(|s| s.to_string());
+                let condition = split.next().unwrap().to_string();
+                let destination = split.next().map(|s| s.to_string());
 
-                return (condition, destination);
+                (condition, destination)
             })
             .collect();
 
-        return Ok(Workflow { label, rules });
+        Self { label, rules }
     }
 }
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 19114);
+fn part1(input: &str) -> usize {
+    Machine::parse(input).get_accepted_sum()
 }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 480738);
+fn part2(input: &str) -> usize {
+    Machine::parse(input).get_full_range_sum()
 }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 167409079868000);
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 131550418841958);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 19114);
+    }
+
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 480738);
+    }
+
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 167409079868000);
+    }
+
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 131550418841958);
+    }
 }

@@ -1,41 +1,14 @@
-use std::fs;
-use std::str::FromStr;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 answer: {}", ans);
+const PART1_EXPANSION: usize = 2;
+const PART2_EXPANSION: usize = 1_000_000;
 
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 answer: {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 answer: {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 answer: {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let galaxy_map = GalaxyMap::new(&input);
-    let distances = galaxy_map.get_galaxy_distances_after_expansion(2);
-    return distances.iter().sum();
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let galaxy_map = GalaxyMap::new(&input);
-    let distances = galaxy_map.get_galaxy_distances_after_expansion(1_000_000);
-    return distances.iter().sum();
-}
-
-#[derive(Debug)]
 struct Point {
     x: usize,
     y: usize,
 }
 
-#[derive(Debug)]
 struct GalaxyMap {
     galaxies: Vec<Point>,
     expanded_rows: Vec<usize>,
@@ -43,13 +16,40 @@ struct GalaxyMap {
 }
 
 impl GalaxyMap {
-    pub fn new(str: &str) -> GalaxyMap {
-        return GalaxyMap::from_str(str).expect("Ctor from string failed");
+    fn parse(input: &str) -> Self {
+        let map_width = input.lines().nth(0).unwrap_or("").len();
+        let map_height = input.lines().count();
+        let map: Vec<char> = input.lines().flat_map(|x| x.chars()).collect();
+
+        let galaxies: Vec<Point> = map
+            .iter()
+            .enumerate()
+            .filter(|&(_, &ch)| ch == '#')
+            .map(|(i, _)| Point {
+                x: i % map_width,
+                y: i / map_width,
+            })
+            .collect();
+
+        let expanded_rows: Vec<usize> = map
+            .chunks(map_width)
+            .enumerate()
+            .filter_map(|(row_index, row)| row.iter().all(|&x| x == '.').then_some(row_index))
+            .collect();
+
+        let expanded_cols: Vec<usize> = (0..map_width)
+            .filter(|&x| (0..map_height).all(|y| map[x + y * map_width] == '.'))
+            .collect();
+
+        Self {
+            galaxies,
+            expanded_rows,
+            expanded_cols,
+        }
     }
 
-    pub fn get_galaxy_distances_after_expansion(&self, expansion_size: usize) -> Vec<usize> {
-        return self
-            .galaxies
+    fn distance_sum_after_expansion(&self, expansion_size: usize) -> usize {
+        self.galaxies
             .iter()
             .enumerate()
             .flat_map(|(i, galaxy1)| {
@@ -70,79 +70,52 @@ impl GalaxyMap {
                         .filter(|&&y| y > min_y && y < max_y)
                         .count();
 
-                    return (max_x - min_x + max_y - min_y)
+                    (max_x - min_x + max_y - min_y)
                         + expanded_col_count * (expansion_size - 1)
-                        + expanded_row_count * (expansion_size - 1);
+                        + expanded_row_count * (expansion_size - 1)
                 })
             })
-            .collect();
+            .sum()
     }
 }
 
-#[derive(Debug)]
-struct GalaxyMapParseError;
+fn part1(input: &str) -> usize {
+    GalaxyMap::parse(input).distance_sum_after_expansion(PART1_EXPANSION)
+}
 
-impl FromStr for GalaxyMap {
-    type Err = GalaxyMapParseError;
+fn part2(input: &str) -> usize {
+    GalaxyMap::parse(input).distance_sum_after_expansion(PART2_EXPANSION)
+}
 
-    fn from_str(str: &str) -> Result<Self, Self::Err> {
-        let map_width = str.lines().nth(0).unwrap_or("").len();
-        let map_height = str.lines().count();
-        let map: Vec<char> = str.lines().flat_map(|x| x.chars()).collect();
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-        let galaxies: Vec<Point> = map
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &ch)| {
-                if ch == '#' {
-                    return Some(Point {
-                        x: i % map_width,
-                        y: i / map_width,
-                    });
-                } else {
-                    return None;
-                }
-            })
-            .collect();
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
 
-        let expanded_rows: Vec<usize> = map
-            .chunks(map_width)
-            .enumerate()
-            .filter_map(|(row_index, row)| row.iter().all(|&x| x == '.').then_some(row_index))
-            .collect();
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-        let expanded_cols: Vec<usize> = (0..map_width)
-            .filter(|&x| (0..map_height).all(|y| map[x + y * map_width] == '.'))
-            .collect();
-
-        return Ok(GalaxyMap {
-            galaxies,
-            expanded_rows,
-            expanded_cols,
-        });
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 374);
     }
-}
 
-#[test]
-fn part1_test1() {
-    let result = part1("input/test1.txt");
-    assert_eq!(result, 374);
-}
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 9742154);
+    }
 
-#[test]
-fn part1_test2() {
-    let result = part1("input/test2.txt");
-    assert_eq!(result, 9742154);
-}
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 82000210);
+    }
 
-#[test]
-fn part2_test1() {
-    let result = part2("input/test1.txt");
-    assert_eq!(result, 82000210);
-}
-
-#[test]
-fn part2_test2() {
-    let result = part2("input/test2.txt");
-    assert_eq!(result, 411142919886);
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 411142919886);
+    }
 }

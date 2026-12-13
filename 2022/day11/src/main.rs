@@ -1,13 +1,12 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-use std::collections::VecDeque;
 use std::str::FromStr;
 
 #[derive(Debug, Clone)]
 enum Operation {
-    Add(i64),
-    Mul(i64),
+    Add(u64),
+    Mul(u64),
     Square,
 }
 
@@ -36,7 +35,7 @@ impl FromStr for Operation {
 }
 
 impl Operation {
-    fn apply(&self, old: i64) -> i64 {
+    fn apply(&self, old: u64) -> u64 {
         match self {
             Self::Add(n) => old + n,
             Self::Mul(n) => old * n,
@@ -47,9 +46,9 @@ impl Operation {
 
 #[derive(Debug, Clone)]
 struct Monkey {
-    items: VecDeque<i64>,
+    items: Vec<u64>,
     operation: Operation,
-    test_divisor: i64,
+    test_divisor: u64,
     true_target: usize,
     false_target: usize,
     inspection_count: usize,
@@ -69,7 +68,7 @@ impl FromStr for Monkey {
             .ok_or("Missing items line")?
             .split(", ")
             .map(|s| s.parse().map_err(|_| "Invalid item".to_string()))
-            .collect::<Result<VecDeque<_>, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
 
         let operation = lines[2].parse()?;
         let test_divisor = lines[3]
@@ -99,27 +98,15 @@ impl FromStr for Monkey {
     }
 }
 
-trait ReliefStrategy {
-    fn apply(&self, worry: i64, common_multiple: i64) -> i64;
-}
-
-struct DivideByThree;
-impl ReliefStrategy for DivideByThree {
-    fn apply(&self, worry: i64, common_multiple: i64) -> i64 {
-        (worry / 3) % common_multiple
-    }
-}
-
-struct NoRelief;
-impl ReliefStrategy for NoRelief {
-    fn apply(&self, worry: i64, common_multiple: i64) -> i64 {
-        worry % common_multiple
-    }
+#[derive(Clone, Copy)]
+enum Relief {
+    DivideByThree,
+    None,
 }
 
 struct MonkeySimulation {
     monkeys: Vec<Monkey>,
-    common_multiple: i64,
+    common_multiple: u64,
 }
 
 impl MonkeySimulation {
@@ -129,33 +116,101 @@ impl MonkeySimulation {
             .split("\n\n")
             .map(|block| block.parse::<Monkey>())
             .collect::<Result<Vec<_>, _>>()?;
-        let common_multiple = monkeys.iter().map(|m| m.test_divisor).product();
+        let common_multiple: u64 = monkeys.iter().map(|m| m.test_divisor).product();
+        assert!(common_multiple < 1 << 32);
         Ok(Self {
             monkeys,
             common_multiple,
         })
     }
 
-    fn run<S: ReliefStrategy>(mut self, rounds: usize, strategy: S) -> Self {
-        for _ in 0..rounds {
-            for i in 0..self.monkeys.len() {
-                // Take items out to avoid borrow checker issues during the turn
-                let mut items = std::mem::take(&mut self.monkeys[i].items);
-                self.monkeys[i].inspection_count += items.len();
+    fn inspect(&self, monkey: usize, worry: u64, relief: Relief) -> (usize, u64) {
+        let current = &self.monkeys[monkey];
+        let mut worry = current.operation.apply(worry);
+        if let Relief::DivideByThree = relief {
+            worry /= 3;
+        }
+        worry %= self.common_multiple;
+        let target = if worry.is_multiple_of(current.test_divisor) {
+            current.true_target
+        } else {
+            current.false_target
+        };
+        (target, worry)
+    }
 
-                while let Some(item) = items.pop_front() {
-                    let worry =
-                        strategy.apply(self.monkeys[i].operation.apply(item), self.common_multiple);
-
-                    let target = if worry % self.monkeys[i].test_divisor == 0 {
-                        self.monkeys[i].true_target
-                    } else {
-                        self.monkeys[i].false_target
-                    };
-
-                    self.monkeys[target].items.push_back(worry);
+    fn count_item(
+        &self,
+        start: usize,
+        item: u64,
+        rounds: usize,
+        relief: Relief,
+        counts: &mut [usize],
+    ) {
+        let mut states = vec![(start, item)];
+        let mut advances: Vec<bool> = Vec::new();
+        let mut rounds_done = 0;
+        let mut tortoise = 0;
+        let mut power = 1;
+        let (cycle_start, cycle_end) = loop {
+            if rounds_done == rounds {
+                for &(monkey, _) in &states[..advances.len()] {
+                    counts[monkey] += 1;
                 }
+                return;
             }
+            let (monkey, worry) = *states.last().expect("states is never empty");
+            let (target, next_worry) = self.inspect(monkey, worry, relief);
+            let advance = target <= monkey;
+            rounds_done += usize::from(advance);
+            advances.push(advance);
+            states.push((target, next_worry));
+            let newest = states.len() - 1;
+            if states[newest] == states[tortoise] {
+                let length = newest - tortoise;
+                let start = (0..)
+                    .find(|&i| states[i] == states[i + length])
+                    .expect("a repeated state has a first occurrence");
+                break (start, start + length);
+            }
+            if newest - tortoise == power {
+                tortoise = newest;
+                power *= 2;
+            }
+        };
+        let prefix_rounds = advances[..cycle_start].iter().filter(|&&a| a).count();
+        let cycle_rounds = advances[cycle_start..cycle_end]
+            .iter()
+            .filter(|&&a| a)
+            .count();
+        assert!(cycle_rounds > 0);
+        let remaining = rounds - prefix_rounds;
+        let full_cycles = (remaining - 1) / cycle_rounds;
+        let mut leftover = remaining - full_cycles * cycle_rounds;
+        for &(monkey, _) in &states[..cycle_start] {
+            counts[monkey] += 1;
+        }
+        for (&(monkey, _), &advance) in states[cycle_start..cycle_end]
+            .iter()
+            .zip(&advances[cycle_start..cycle_end])
+        {
+            counts[monkey] += full_cycles;
+            if leftover > 0 {
+                counts[monkey] += 1;
+                leftover -= usize::from(advance);
+            }
+        }
+    }
+
+    fn run(mut self, rounds: usize, relief: Relief) -> Self {
+        let mut counts = vec![0usize; self.monkeys.len()];
+        for start in 0..self.monkeys.len() {
+            for &item in &self.monkeys[start].items {
+                self.count_item(start, item, rounds, relief, &mut counts);
+            }
+        }
+        for (monkey, count) in self.monkeys.iter_mut().zip(counts) {
+            monkey.inspection_count = count;
         }
         self
     }
@@ -170,14 +225,14 @@ impl MonkeySimulation {
 fn part1(input: &str) -> i64 {
     MonkeySimulation::try_new(input)
         .expect("Failed to parse input")
-        .run(20, DivideByThree)
+        .run(20, Relief::DivideByThree)
         .monkey_business()
 }
 
 fn part2(input: &str) -> i64 {
     MonkeySimulation::try_new(input)
         .expect("Failed to parse input")
-        .run(10000, NoRelief)
+        .run(10000, Relief::None)
         .monkey_business()
 }
 

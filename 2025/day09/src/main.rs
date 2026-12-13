@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::str::FromStr;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -13,8 +12,18 @@ struct Point {
 }
 
 impl Point {
-    fn new(x: i64, y: i64) -> Self {
-        Self { x, y }
+    fn parse(line: &str) -> Self {
+        let (x, y) = line
+            .split_once(',')
+            .unwrap_or_else(|| panic!("expected 'x,y' in {line:?}"));
+        Self {
+            x: x.trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("bad x in {line:?}")),
+            y: y.trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("bad y in {line:?}")),
+        }
     }
 
     fn rectangle_area(self, other: Self) -> i128 {
@@ -24,43 +33,42 @@ impl Point {
     }
 }
 
-impl FromStr for Point {
-    type Err = &'static str;
+struct RedTiles(Vec<Point>);
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let (x_str, y_str) = s.trim().split_once(',').ok_or("expected format 'x,y'")?;
-        let x = x_str
-            .trim()
-            .parse()
-            .map_err(|_| "failed to parse x coordinate")?;
-        let y = y_str
-            .trim()
-            .parse()
-            .map_err(|_| "failed to parse y coordinate")?;
-        Ok(Point::new(x, y))
+impl RedTiles {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(Point::parse)
+                .collect(),
+        )
     }
-}
 
-fn parse_points(input: &str) -> Vec<Point> {
-    input
-        .lines()
-        .filter_map(|line| line.trim().parse::<Point>().ok())
-        .collect()
-}
-
-trait PointsExt {
-    fn max_rectangle_area(&self) -> i64;
-}
-
-impl PointsExt for [Point] {
     fn max_rectangle_area(&self) -> i64 {
-        (0..self.len())
-            .flat_map(|i| (i + 1..self.len()).map(move |j| (self[i], self[j])))
+        let points = &self.0;
+        (0..points.len())
+            .flat_map(|i| (i + 1..points.len()).map(move |j| (points[i], points[j])))
             .map(|(p1, p2)| p1.rectangle_area(p2))
             .max()
             .unwrap_or(0)
             .try_into()
             .expect("area should fit in i64")
+    }
+
+    fn max_green_rectangle_area(&self) -> i64 {
+        CompressedGrid::from_points(
+            &self.0,
+            DefaultBoundaryTracer,
+            DefaultFloodFiller,
+            DefaultAreaCalculator,
+            DefaultRectangleValidator,
+        )
+        .max_valid_rectangle_area()
+        .try_into()
+        .expect("area should fit in i64")
     }
 }
 
@@ -404,23 +412,11 @@ impl<T: BoundaryTracer, U: FloodFiller, V: AreaCalculator, W: RectangleValidator
 }
 
 fn part1(input: &str) -> i64 {
-    let points = parse_points(input);
-    points.max_rectangle_area()
+    RedTiles::parse(input).max_rectangle_area()
 }
 
 fn part2(input: &str) -> i64 {
-    let points = parse_points(input);
-
-    let grid = CompressedGrid::from_points(
-        &points,
-        DefaultBoundaryTracer,
-        DefaultFloodFiller,
-        DefaultAreaCalculator,
-        DefaultRectangleValidator,
-    );
-    grid.max_valid_rectangle_area()
-        .try_into()
-        .expect("area should fit in i64")
+    RedTiles::parse(input).max_green_rectangle_area()
 }
 
 fn main() {

@@ -1,123 +1,184 @@
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
+const TEST_INPUT_3: &str = include_str!("../input/test3.txt");
 
-fn parse_input(input: &str) -> Vec<i64> {
-    input
-        .lines()
-        .map(|line| line.parse::<i64>().unwrap())
-        .collect()
-}
+const MASK: u32 = 0xffffff;
+const STEPS: u32 = 2000;
+const SEQUENCES: usize = 19 * 19 * 19 * 19;
 
-fn mix(secret: i64, value: i64) -> i64 {
-    secret ^ value
-}
+struct Secret;
 
-fn prune(secret: i64) -> i64 {
-    secret % 16777216
-}
-
-fn generate_next_secret(secret: i64) -> i64 {
-    let mut result = secret;
-
-    // Step 1: multiply by 64
-    result = mix(result, result * 64);
-    result = prune(result);
-
-    // Step 2: divide by 32
-    result = mix(result, result / 32);
-    result = prune(result);
-
-    // Step 3: multiply by 2048
-    result = mix(result, result * 2048);
-    result = prune(result);
-
-    result
-}
-
-fn generate_nth_secret(initial: i64, n: usize) -> i64 {
-    let mut secret = initial;
-    for _ in 0..n {
-        secret = generate_next_secret(secret);
+impl Secret {
+    fn next(n: u32) -> u32 {
+        let n = (n ^ (n << 6)) & MASK;
+        let n = (n ^ (n >> 5)) & MASK;
+        (n ^ (n << 11)) & MASK
     }
-    secret
+}
+
+#[derive(Clone, Copy)]
+struct Jump {
+    columns: [u32; 24],
+}
+
+impl Jump {
+    fn one_step() -> Self {
+        let mut columns = [0; 24];
+        for (bit, column) in columns.iter_mut().enumerate() {
+            *column = Secret::next(1 << bit);
+        }
+        Self { columns }
+    }
+
+    fn apply(&self, n: u32) -> u32 {
+        let mut bits = n & MASK;
+        let mut result = 0;
+        while bits != 0 {
+            result ^= self.columns[bits.trailing_zeros() as usize];
+            bits &= bits - 1;
+        }
+        result
+    }
+
+    fn then(&self, other: &Self) -> Self {
+        let mut columns = [0; 24];
+        for (column, &first) in columns.iter_mut().zip(&self.columns) {
+            *column = other.apply(first);
+        }
+        Self { columns }
+    }
+
+    fn power(steps: u32) -> Self {
+        let mut base = Self::one_step();
+        let mut result = Self {
+            columns: std::array::from_fn(|bit| 1 << bit),
+        };
+        let mut remaining = steps;
+        while remaining > 0 {
+            if remaining & 1 == 1 {
+                result = result.then(&base);
+            }
+            base = base.then(&base);
+            remaining >>= 1;
+        }
+        result
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Cell {
+    total: u16,
+    last_buyer: u16,
+}
+
+struct PriceBatch {
+    prices: Vec<u8>,
+}
+
+impl PriceBatch {
+    const LANES: usize = 8;
+
+    fn fill(starts: &[u32]) -> Self {
+        assert!(starts.len() <= Self::LANES);
+        let mut secrets = [0u32; Self::LANES];
+        for (secret, &start) in secrets.iter_mut().zip(starts) {
+            *secret = start & MASK;
+        }
+        let mut prices = vec![0u8; (STEPS as usize + 1) * Self::LANES];
+        for (lane, secret) in secrets.iter().enumerate() {
+            prices[lane] = (secret % 10) as u8;
+        }
+        for row in prices
+            .as_chunks_mut::<{ Self::LANES }>()
+            .0
+            .iter_mut()
+            .skip(1)
+        {
+            for (price, secret) in row.iter_mut().zip(secrets.iter_mut()) {
+                *secret = Secret::next(*secret);
+                *price = (*secret % 10) as u8;
+            }
+        }
+        Self { prices }
+    }
+
+    fn key(window: &[usize; 5]) -> usize {
+        let diff = |older: usize| 9 + window[older + 1] - window[older];
+        diff(0) * 6859 + diff(1) * 361 + diff(2) * 19 + diff(3)
+    }
+
+    fn price(&self, lane: usize, step: usize) -> u8 {
+        self.prices[step * Self::LANES + lane]
+    }
+}
+
+struct Buyers(Vec<u32>);
+
+impl Buyers {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .lines()
+                .map(|line| line.parse::<u32>().unwrap())
+                .collect(),
+        )
+    }
+
+    fn sum_after_steps(&self) -> i64 {
+        let jump = Jump::power(STEPS);
+        self.0.iter().map(|&secret| jump.apply(secret) as i64).sum()
+    }
+
+    fn best_sequence_total(&self) -> i32 {
+        assert!(self.0.len() * 9 < u16::MAX as usize);
+        let mut cells = vec![
+            Cell {
+                total: 0,
+                last_buyer: u16::MAX
+            };
+            SEQUENCES
+        ];
+
+        for (batch_index, starts) in self.0.chunks(PriceBatch::LANES).enumerate() {
+            let batch = PriceBatch::fill(starts);
+            for lane in 0..starts.len() {
+                let buyer = (batch_index * PriceBatch::LANES + lane) as u16;
+                let mut window = [0usize; 5];
+                for step in 0..4 {
+                    window[step + 1] = batch.price(lane, step) as usize;
+                }
+                for step in 4..=STEPS as usize {
+                    let price = batch.price(lane, step) as usize;
+                    window = [window[1], window[2], window[3], window[4], price];
+                    let key = PriceBatch::key(&window);
+                    let cell = &mut cells[key];
+                    if cell.last_buyer != buyer {
+                        cell.total += price as u16;
+                        cell.last_buyer = buyer;
+                    }
+                }
+            }
+        }
+
+        cells.iter().map(|cell| cell.total).max().unwrap() as i32
+    }
 }
 
 fn part1(input: &str) -> i64 {
-    let initial_secrets = parse_input(input);
-    initial_secrets
-        .iter()
-        .map(|&secret| generate_nth_secret(secret, 2000))
-        .sum()
+    Buyers::parse(input).sum_after_steps()
 }
 
 fn part2(input: &str) -> i32 {
-    let numbers = parse_input(input);
-    let mut sequence_price_sums = vec![0; 130321]; // Stores accumulated prices for each sequence pattern
-    let mut seen = vec![u16::MAX; 130321];
-
-    // Process each number in the input
-    for (id, &number) in numbers.iter().enumerate() {
-        let id = id as u16;
-        let number = number as usize;
-
-        let zeroth = number;
-        let first = hash(zeroth);
-        let second = hash(first);
-        let third = hash(second);
-
-        let mut a;
-        let mut b = to_index(zeroth, first);
-        let mut c = to_index(first, second);
-        let mut d = to_index(second, third);
-
-        let mut number = third;
-        let mut previous = third % 10;
-
-        // Process the sequence
-        for _ in 3..2000 {
-            number = hash(number);
-            let price = number % 10;
-
-            (a, b, c, d) = (b, c, d, 9 + price - previous);
-            let index = 6859 * a + 361 * b + 19 * c + d;
-
-            if seen[index] != id {
-                sequence_price_sums[index] += price as u16;
-                seen[index] = id;
-            }
-
-            previous = price;
-        }
-    }
-
-    // Find the maximum sum
-    *sequence_price_sums.iter().max().unwrap() as i32
-}
-
-fn hash(mut n: usize) -> usize {
-    n = (n ^ (n << 6)) & 0xffffff;
-    n = (n ^ (n >> 5)) & 0xffffff;
-    (n ^ (n << 11)) & 0xffffff
-}
-
-/// Convert -9..9 to 0..18.
-fn to_index(previous: usize, current: usize) -> usize {
-    9 + current % 10 - previous % 10
+    Buyers::parse(input).best_sequence_total()
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-    let input3 =
-        fs::read_to_string("input/test3.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
-    println!("Part 2 test 3: {}", part2(&input3));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+    println!("Part 2 test 3: {}", part2(TEST_INPUT_3));
 }
 
 #[cfg(test)]
@@ -126,36 +187,26 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 37327623);
+        assert_eq!(part1(TEST_INPUT_1), 37327623);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 16039090236);
+        assert_eq!(part1(TEST_INPUT_2), 16039090236);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 24);
+        assert_eq!(part2(TEST_INPUT_1), 24);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 1808);
+        assert_eq!(part2(TEST_INPUT_2), 1808);
     }
 
     #[test]
     fn test3_part2() {
-        let test_input =
-            fs::read_to_string("input/test3.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 23);
+        assert_eq!(part2(TEST_INPUT_3), 23);
     }
 }

@@ -1,218 +1,226 @@
-use std::{fmt::Display, fs, str::FromStr};
+use std::collections::HashMap;
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
+const SPIN_CYCLES: usize = 1_000_000_000;
 
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
+struct Segment {
+    low: u32,
+    len: u32,
 }
 
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let platform = Platform::new(&input);
-    return platform.get_load_after_tilt();
-}
+impl Segment {
+    fn bits(count: u32) -> u128 {
+        if count == u128::BITS {
+            u128::MAX
+        } else {
+            (1u128 << count) - 1
+        }
+    }
 
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let mut platform = Platform::new(&input);
-    return platform.cycle_n(1_000_000_000);
+    fn mask(&self) -> u128 {
+        Self::bits(self.len) << self.low
+    }
+
+    fn packed_west(&self, count: u32) -> u128 {
+        Self::bits(count) << self.low
+    }
+
+    fn packed_east(&self, count: u32) -> u128 {
+        Self::bits(count) << (self.low + self.len - count)
+    }
 }
 
 struct Platform {
-    map: Vec<Vec<char>>,
-    width: usize,
+    cubes: Vec<u128>,
+    rocks: Vec<u128>,
+    segments: Vec<Vec<Segment>>,
     height: usize,
-    map_history: Vec<String>,
 }
 
 impl Platform {
-    pub fn new(str: &str) -> Platform {
-        return Platform::from_str(str).expect("");
-    }
+    fn parse(input: &str) -> Self {
+        let width = input.lines().next().expect("first row").len();
+        assert!(width <= u128::BITS as usize);
 
-    pub fn get_load_after_tilt(&self) -> usize {
-        let mut load = 0;
-        for y in 0..self.height {
-            load += (0..self.width)
-                .filter_map(|x| self.find_resting_place(x, y))
-                .sum::<usize>();
-        }
-
-        return load;
-    }
-
-    pub fn find_resting_place(&self, x: usize, y: usize) -> Option<usize> {
-        if self.map[y][x] != 'O' {
-            return None;
-        }
-
-        let mut resting_height = y;
-
-        if y == 0 {
-            return Some(self.height - resting_height);
-        }
-
-        for y_next in (0..y).rev() {
-            if self.map[y_next][x] == '.' {
-                resting_height -= 1;
+        let mut cubes = Vec::new();
+        let mut rocks = Vec::new();
+        for line in input.lines() {
+            assert_eq!(line.len(), width);
+            let mut cube_row = 0u128;
+            let mut rock_row = 0u128;
+            for (x, c) in line.bytes().enumerate() {
+                match c {
+                    b'#' => cube_row |= 1 << x,
+                    b'O' => rock_row |= 1 << x,
+                    b'.' => (),
+                    other => panic!("invalid cell {}", other as char),
+                }
             }
-            if self.map[y_next][x] == '#' {
-                break;
-            }
+            cubes.push(cube_row);
+            rocks.push(rock_row);
         }
 
-        return Some(self.height - resting_height);
-    }
-
-    fn cycle_n(&mut self, n: usize) -> usize {
-        self.cycle();
-        let state = self.to_string();
-
-        // If we have already been in this state we have entered a cycle
-        // meaning we can now calculate what state will be the end state
-        match self
-            .map_history
+        let segments = cubes
             .iter()
-            .enumerate()
-            .find(|(_, x)| *x == &state)
-        {
-            Some((index, _)) => self.map_history
-                [index + (n - 1) % (self.map_history.len() - index)]
-                .parse::<Platform>()
-                .expect("should be a platform")
-                .get_load(),
-            _ => {
-                self.map_history.push(self.to_string());
-                self.cycle_n(n - 1)
-            }
+            .map(|&cube_row| Self::segments_of(cube_row, width as u32))
+            .collect();
+        let height = cubes.len();
+        Self {
+            cubes,
+            rocks,
+            segments,
+            height,
         }
     }
 
-    fn cycle(&mut self) {
-        // North -> West -> South -> East
-        self.tilt_y(0, 1);
-        self.tilt_x(0, 1);
-        self.tilt_y(self.height - 1, -1);
-        self.tilt_x(self.width - 1, -1);
-    }
-
-    fn tilt_y(&mut self, start_row_index: usize, delta: i64) {
-        for x in 0..self.width {
-            let mut rock_stack_start_y = start_row_index as i64;
-            let mut y: i64 = start_row_index as i64;
-
-            while y >= 0 && y < self.height as i64 {
-                match self.map[y as usize][x] {
-                    '.' => (),
-                    '#' => rock_stack_start_y = y + delta,
-                    'O' => {
-                        self.map[y as usize][x] = '.';
-                        self.map[rock_stack_start_y as usize][x] = 'O';
-                        rock_stack_start_y += delta;
-                    }
-                    _ => panic!("invalid"),
+    fn segments_of(cube_row: u128, width: u32) -> Vec<Segment> {
+        let mut segments = Vec::new();
+        let mut start = 0;
+        for x in 0..=width {
+            let blocked = x == width || (cube_row >> x) & 1 == 1;
+            if blocked {
+                if x > start {
+                    segments.push(Segment {
+                        low: start,
+                        len: x - start,
+                    });
                 }
-
-                y += delta;
+                start = x + 1;
             }
         }
+        segments
     }
 
-    fn tilt_x(&mut self, start_col_index: usize, delta: i64) {
-        for y in 0..self.height {
-            let mut rock_stack_start_x = start_col_index as i64;
-            let mut x = start_col_index as i64;
-
-            while x >= 0 && x < self.width as i64 {
-                match self.map[y][x as usize] {
-                    '.' => (),
-                    '#' => rock_stack_start_x = x + delta,
-                    'O' => {
-                        self.map[y][x as usize] = '.';
-                        self.map[y][rock_stack_start_x as usize] = 'O';
-                        rock_stack_start_x += delta;
-                    }
-                    _ => panic!("invalid"),
-                }
-
-                x += delta;
-            }
-        }
+    fn load_after_north_tilt(&mut self) -> usize {
+        self.tilt_north();
+        self.get_load()
     }
 
     fn get_load(&self) -> usize {
-        self.map
+        self.rocks
             .iter()
             .enumerate()
-            .map(|(i, row)| (self.width - i) * row.iter().filter(|&&x| x == 'O').count())
+            .map(|(y, row)| (self.height - y) * row.count_ones() as usize)
             .sum()
     }
-}
 
-#[derive(Debug)]
-struct PlatformError;
+    fn load_after_cycles(&mut self, cycles: usize) -> usize {
+        let mut first_seen: HashMap<Vec<u128>, usize> = HashMap::new();
+        let mut history: Vec<Vec<u128>> = Vec::new();
 
-impl FromStr for Platform {
-    type Err = PlatformError;
+        for done in 0..cycles {
+            if let Some(&first) = first_seen.get(&self.rocks) {
+                let period = done - first;
+                self.rocks = history.swap_remove(first + (cycles - first) % period);
+                return self.get_load();
+            }
+            first_seen.insert(self.rocks.clone(), done);
+            history.push(self.rocks.clone());
+            self.cycle();
+        }
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let width = s.lines().nth(0).unwrap().len();
-        let height = s.lines().count();
-        let map = s
-            .lines()
-            .map(|s| s.chars().collect::<Vec<char>>())
-            .collect::<Vec<Vec<char>>>();
-        return Ok(Platform {
-            map,
-            width,
-            height,
-            map_history: Vec::from([s.to_string()]),
-        });
+        self.get_load()
+    }
+
+    fn cycle(&mut self) {
+        self.tilt_north();
+        self.tilt_west();
+        self.tilt_south();
+        self.tilt_east();
+    }
+
+    fn tilt_north(&mut self) {
+        for y in 1..self.height {
+            let mut row = y;
+            while row > 0 {
+                let blocked = self.rocks[row - 1] | self.cubes[row - 1];
+                let movable = self.rocks[row] & !blocked;
+                if movable == 0 {
+                    break;
+                }
+                self.rocks[row - 1] |= movable;
+                self.rocks[row] &= !movable;
+                row -= 1;
+            }
+        }
+    }
+
+    fn tilt_south(&mut self) {
+        for y in (0..self.height - 1).rev() {
+            let mut row = y;
+            while row + 1 < self.height {
+                let blocked = self.rocks[row + 1] | self.cubes[row + 1];
+                let movable = self.rocks[row] & !blocked;
+                if movable == 0 {
+                    break;
+                }
+                self.rocks[row + 1] |= movable;
+                self.rocks[row] &= !movable;
+                row += 1;
+            }
+        }
+    }
+
+    fn tilt_west(&mut self) {
+        for (rock_row, segments) in self.rocks.iter_mut().zip(&self.segments) {
+            let mut packed = 0;
+            for segment in segments {
+                packed |= segment.packed_west((*rock_row & segment.mask()).count_ones());
+            }
+            *rock_row = packed;
+        }
+    }
+
+    fn tilt_east(&mut self) {
+        for (rock_row, segments) in self.rocks.iter_mut().zip(&self.segments) {
+            let mut packed = 0;
+            for segment in segments {
+                packed |= segment.packed_east((*rock_row & segment.mask()).count_ones());
+            }
+            *rock_row = packed;
+        }
     }
 }
 
-impl Display for Platform {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            self.map
-                .iter()
-                .map(|row| row.iter().collect::<String>())
-                .collect::<Vec<_>>()
-                .join("\n")
-        )
+fn part1(input: &str) -> usize {
+    Platform::parse(input).load_after_north_tilt()
+}
+
+fn part2(input: &str) -> usize {
+    Platform::parse(input).load_after_cycles(SPIN_CYCLES)
+}
+
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 136);
     }
-}
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 136);
-}
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 106186);
+    }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 106186);
-}
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 64);
+    }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 64);
-}
-
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 106390);
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 106390);
+    }
 }

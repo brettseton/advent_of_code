@@ -3,14 +3,6 @@ use std::collections::HashSet;
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn priority(c: char) -> i32 {
-    match c {
-        'a'..='z' => (c as i32) - ('a' as i32) + 1,
-        'A'..='Z' => (c as i32) - ('A' as i32) + 27,
-        _ => 0,
-    }
-}
-
 struct Rucksack {
     compartment1: String,
     compartment2: String,
@@ -34,12 +26,43 @@ impl Rucksack {
     }
 
     fn priority(&self) -> i32 {
-        priority(self.find_common_item())
+        Self::item_priority(self.find_common_item())
+    }
+
+    fn item_priority(c: char) -> i32 {
+        match c {
+            'a'..='z' => (c as i32) - ('a' as i32) + 1,
+            'A'..='Z' => (c as i32) - ('A' as i32) + 27,
+            _ => 0,
+        }
     }
 }
 
 struct Group {
     rucksacks: Vec<Rucksack>,
+}
+
+struct Rucksacks<'a>(Vec<&'a str>);
+
+impl<'a> Rucksacks<'a> {
+    fn parse(input: &'a str) -> Self {
+        Self(input.lines().collect())
+    }
+
+    fn priority_sum(&self) -> i32 {
+        self.0
+            .iter()
+            .map(|line| Rucksack::from_line(line).priority())
+            .sum()
+    }
+
+    fn badge_priority_sum(&self) -> i32 {
+        let (groups, _) = self.0.as_chunks::<3>();
+        groups
+            .iter()
+            .map(|group| Group::from_lines(group).badge_priority())
+            .sum()
+    }
 }
 
 impl Group {
@@ -76,24 +99,16 @@ impl Group {
     }
 
     fn badge_priority(&self) -> i32 {
-        priority(self.find_badge())
+        Rucksack::item_priority(self.find_badge())
     }
 }
 
 fn part1(input: &str) -> i32 {
-    input
-        .lines()
-        .map(|line| Rucksack::from_line(line).priority())
-        .sum()
+    Rucksacks::parse(input).priority_sum()
 }
 
 fn part2(input: &str) -> i32 {
-    let lines: Vec<&str> = input.lines().collect();
-    let (groups, _) = lines.as_chunks::<3>();
-    groups
-        .iter()
-        .map(|group| Group::from_lines(group).badge_priority())
-        .sum()
+    Rucksacks::parse(input).badge_priority_sum()
 }
 
 fn main() {

@@ -1,34 +1,28 @@
+use std::collections::HashSet;
+
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-use std::collections::HashSet;
-use std::str::FromStr;
-
-#[derive(Debug)]
 struct Range {
     start: i64,
     end: i64,
 }
 
-impl FromStr for Range {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let (start_str, end_str) = s
-            .trim()
+impl Range {
+    fn parse(text: &str) -> Self {
+        let (start, end) = text
             .split_once('-')
-            .ok_or_else(|| "Invalid range format: missing hyphen".to_string())?;
-
-        let start = start_str
-            .trim()
-            .parse()
-            .map_err(|_| format!("Invalid start number: {}", start_str))?;
-        let end = end_str
-            .trim()
-            .parse()
-            .map_err(|_| format!("Invalid end number: {}", end_str))?;
-
-        Ok(Range { start, end })
+            .unwrap_or_else(|| panic!("bad range {text:?}"));
+        Self {
+            start: start
+                .trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("bad start in {text:?}")),
+            end: end
+                .trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("bad end in {text:?}")),
+        }
     }
 }
 
@@ -52,15 +46,9 @@ impl PatternGenerator {
     }
 
     fn generate_in_range(&self, range: &Range, found: &mut HashSet<i64>) {
-        // The pattern base P must be of length sub_len
-        // P range: [10^(sub_len-1), 10^sub_len - 1]
         let p_min = 10_i64.pow(self.sub_len - 1);
         let p_max = 10_i64.pow(self.sub_len) - 1;
 
-        // P must also satisfy: range.start <= P * multiplier <= range.end
-        // Therefore:
-        // P >= ceil(range.start / multiplier)
-        // P <= floor(range.end / multiplier)
         let start_p = (range.start + self.multiplier - 1) / self.multiplier;
         let end_p = range.end / self.multiplier;
 
@@ -99,38 +87,47 @@ impl LengthStrategy for AnyDivisorStrategy {
     }
 }
 
-fn solve(input: &str, strategy: impl LengthStrategy) -> i64 {
-    let ranges: Vec<Range> = input
-        .split(',')
-        .filter(|s| !s.trim().is_empty())
-        .filter_map(|s| s.parse().ok())
-        .collect();
+struct Ranges(Vec<Range>);
 
-    let mut total_sum = 0;
-
-    for range in ranges {
-        let mut found = HashSet::new();
-        let min_len = range.start.checked_ilog10().unwrap_or(0) + 1;
-        let max_len = range.end.checked_ilog10().unwrap_or(0) + 1;
-
-        for len in min_len..=max_len {
-            for sub_len in strategy.sub_lengths(len) {
-                let generator = PatternGenerator::new(len, sub_len);
-                generator.generate_in_range(&range, &mut found);
-            }
-        }
-        total_sum += found.iter().sum::<i64>();
+impl Ranges {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .split(',')
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(Range::parse)
+                .collect(),
+        )
     }
 
-    total_sum
+    fn invalid_sum(&self, strategy: impl LengthStrategy) -> i64 {
+        let mut total_sum = 0;
+
+        for range in &self.0 {
+            let mut found = HashSet::new();
+            let min_len = range.start.checked_ilog10().unwrap_or(0) + 1;
+            let max_len = range.end.checked_ilog10().unwrap_or(0) + 1;
+
+            for len in min_len..=max_len {
+                for sub_len in strategy.sub_lengths(len) {
+                    let generator = PatternGenerator::new(len, sub_len);
+                    generator.generate_in_range(range, &mut found);
+                }
+            }
+            total_sum += found.iter().sum::<i64>();
+        }
+
+        total_sum
+    }
 }
 
 fn part1(input: &str) -> i64 {
-    solve(input, HalfLengthStrategy)
+    Ranges::parse(input).invalid_sum(HalfLengthStrategy)
 }
 
 fn part2(input: &str) -> i64 {
-    solve(input, AnyDivisorStrategy)
+    Ranges::parse(input).invalid_sum(AnyDivisorStrategy)
 }
 
 fn main() {

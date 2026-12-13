@@ -1,21 +1,27 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 struct Range {
     start: i64,
     end: i64,
 }
 
 impl Range {
-    fn new(start: i64, end: i64) -> Result<Self, String> {
-        if start > end {
-            return Err(format!(
-                "Range start {} cannot be greater than end {}",
-                start, end
-            ));
-        }
-        Ok(Self { start, end })
+    fn parse(line: &str) -> Self {
+        let (start, end) = line
+            .split_once('-')
+            .unwrap_or_else(|| panic!("bad range {line:?}"));
+        let start = start
+            .trim()
+            .parse()
+            .unwrap_or_else(|_| panic!("bad start in {line:?}"));
+        let end = end
+            .trim()
+            .parse()
+            .unwrap_or_else(|_| panic!("bad end in {line:?}"));
+        assert!(start <= end, "range start after end in {line:?}");
+        Self { start, end }
     }
 
     fn contains(&self, id: i64) -> bool {
@@ -31,89 +37,64 @@ impl Range {
     }
 
     fn merge(&self, other: &Range) -> Range {
-        Range::new(self.start.min(other.start), self.end.max(other.end))
-            .expect("Merging valid ranges should always produce a valid range")
-    }
-}
-
-#[derive(Debug)]
-struct MergedRanges {
-    ranges: Vec<Range>,
-}
-
-impl From<Vec<Range>> for MergedRanges {
-    fn from(mut ranges: Vec<Range>) -> Self {
-        ranges.sort_by_key(|r| r.start);
-
-        let mut merged: Vec<Range> = Vec::new();
-        for range in ranges {
-            if let Some(last) = merged.last_mut() {
-                if last.intersects(&range) {
-                    *last = last.merge(&range);
-                } else {
-                    merged.push(range);
-                }
-            } else {
-                merged.push(range);
-            }
+        Range {
+            start: self.start.min(other.start),
+            end: self.end.max(other.end),
         }
-        Self { ranges: merged }
     }
 }
 
-impl MergedRanges {
-    fn contains(&self, id: i64) -> bool {
-        self.ranges.iter().any(|r| r.contains(id))
-    }
-
-    fn total_len(&self) -> i64 {
-        self.ranges.iter().map(|r| r.len()).sum()
-    }
-}
-
-#[derive(Debug)]
-struct ParsedInput {
-    ranges: Vec<Range>,
+struct Inventory {
+    fresh: Vec<Range>,
     ids: Vec<i64>,
 }
 
-fn parse_input(input: &str) -> Option<ParsedInput> {
-    let mut lines = input.lines();
+impl Inventory {
+    fn parse(input: &str) -> Self {
+        let mut lines = input.lines();
+        let mut ranges: Vec<Range> = lines
+            .by_ref()
+            .take_while(|line| !line.trim().is_empty())
+            .map(Range::parse)
+            .collect();
+        assert!(!ranges.is_empty(), "no ranges in input");
+        let ids = lines
+            .map(|line| {
+                line.trim()
+                    .parse()
+                    .unwrap_or_else(|_| panic!("bad id {line:?}"))
+            })
+            .collect();
 
-    let ranges: Vec<Range> = lines
-        .by_ref()
-        .take_while(|line| !line.trim().is_empty())
-        .filter_map(|line| {
-            let (start, end) = line.split_once('-')?;
-            Range::new(start.trim().parse().ok()?, end.trim().parse().ok()?).ok()
-        })
-        .collect();
-
-    if ranges.is_empty() {
-        return None;
+        ranges.sort_by_key(|r| r.start);
+        let mut fresh: Vec<Range> = Vec::new();
+        for range in ranges {
+            match fresh.last_mut() {
+                Some(last) if last.intersects(&range) => *last = last.merge(&range),
+                _ => fresh.push(range),
+            }
+        }
+        Self { fresh, ids }
     }
 
-    let ids: Vec<i64> = lines.filter_map(|line| line.trim().parse().ok()).collect();
+    fn fresh_available(&self) -> i32 {
+        self.ids
+            .iter()
+            .filter(|&&id| self.fresh.iter().any(|r| r.contains(id)))
+            .count() as i32
+    }
 
-    Some(ParsedInput { ranges, ids })
+    fn fresh_total(&self) -> i64 {
+        self.fresh.iter().map(|r| r.len()).sum()
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    let parsed = parse_input(input).expect("Failed to parse input");
-    let merged_ranges = MergedRanges::from(parsed.ranges);
-
-    parsed
-        .ids
-        .iter()
-        .filter(|&&id| merged_ranges.contains(id))
-        .count() as i32
+    Inventory::parse(input).fresh_available()
 }
 
 fn part2(input: &str) -> i64 {
-    let parsed = parse_input(input).expect("Failed to parse input");
-    let merged_ranges = MergedRanges::from(parsed.ranges);
-
-    merged_ranges.total_len()
+    Inventory::parse(input).fresh_total()
 }
 
 fn main() {

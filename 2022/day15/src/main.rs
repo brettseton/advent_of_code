@@ -103,12 +103,17 @@ struct SensorSystem {
 }
 
 impl SensorSystem {
-    fn new(input: &str) -> Self {
+    fn parse(input: &str) -> Self {
         let sensors = input.lines().filter_map(Sensor::from_line).collect();
         Self { sensors }
     }
 
-    fn count_impossible_positions(&self, target_row: i64) -> i64 {
+    fn is_example(&self) -> bool {
+        self.sensors.len() < 20
+    }
+
+    fn count_impossible_positions(&self) -> i64 {
+        let target_row = if self.is_example() { 10 } else { 2000000 };
         let intervals: Vec<_> = self
             .sensors
             .iter()
@@ -131,7 +136,8 @@ impl SensorSystem {
         total_covered - beacons_in_coverage
     }
 
-    fn find_distress_beacon_frequency(&self, max_coord: i64) -> Option<i64> {
+    fn find_distress_beacon_frequency(&self) -> Option<i64> {
+        let max_coord = if self.is_example() { 20 } else { 4000000 };
         let mut pos_coeffs = Vec::with_capacity(self.sensors.len() * 2);
         let mut neg_coeffs = Vec::with_capacity(self.sensors.len() * 2);
 
@@ -163,30 +169,19 @@ impl SensorSystem {
 }
 
 fn part1(input: &str) -> i64 {
-    let system = SensorSystem::new(input);
-    let target_row = if system.sensors.len() < 20 {
-        10
-    } else {
-        2000000
-    };
-    system.count_impossible_positions(target_row)
+    SensorSystem::parse(input).count_impossible_positions()
 }
 
 fn part2(input: &str) -> i64 {
-    let system = SensorSystem::new(input);
-    let max_coord = if system.sensors.len() < 20 {
-        20
-    } else {
-        4000000
-    };
-    system
-        .find_distress_beacon_frequency(max_coord)
+    SensorSystem::parse(input)
+        .find_distress_beacon_frequency()
         .unwrap_or(0)
 }
 
 fn main() {
     println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
     println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
     println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
     println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }

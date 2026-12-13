@@ -1,5 +1,4 @@
 use std::collections::HashSet;
-use std::str::FromStr;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -15,6 +14,13 @@ impl Point {
         Self { x, y }
     }
 
+    fn parse(text: &str) -> Self {
+        let (x, y) = text
+            .split_once(',')
+            .unwrap_or_else(|| panic!("bad point {text:?}"));
+        Self::new(x.parse().expect("bad x"), y.parse().expect("bad y"))
+    }
+
     fn line_to(self, other: Self) -> impl Iterator<Item = Self> {
         let min_x = self.x.min(other.x);
         let max_x = self.x.max(other.x);
@@ -22,25 +28,6 @@ impl Point {
         let max_y = self.y.max(other.y);
 
         (min_x..=max_x).flat_map(move |x| (min_y..=max_y).map(move |y| Point::new(x, y)))
-    }
-}
-
-impl FromStr for Point {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut parts = s.split(',');
-        let x = parts
-            .next()
-            .ok_or("Missing X")?
-            .parse()
-            .map_err(|e| format!("Invalid X: {e}"))?;
-        let y = parts
-            .next()
-            .ok_or("Missing Y")?
-            .parse()
-            .map_err(|e| format!("Invalid Y: {e}"))?;
-        Ok(Point::new(x, y))
     }
 }
 
@@ -53,15 +40,12 @@ struct Cave {
 }
 
 impl Cave {
-    fn new(input: &str) -> Self {
+    fn parse(input: &str) -> Self {
         let mut occupied = HashSet::new();
         let mut max_y = 0;
 
         for line in input.lines() {
-            let points: Vec<Point> = line
-                .split(" -> ")
-                .map(|p| p.parse().expect("Failed to parse point"))
-                .collect();
+            let points: Vec<Point> = line.split(" -> ").map(Point::parse).collect();
 
             for window in points.windows(2) {
                 for p in window[0].line_to(window[1]) {
@@ -134,26 +118,27 @@ impl Cave {
         }
         None
     }
+
+    fn settled_count(mut self) -> i32 {
+        let mut count = 0;
+        while self.drop_sand().is_some() {
+            count += 1;
+        }
+        count
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    let mut cave = Cave::new(input).with_source(Point::new(500, 0));
-    let mut count = 0;
-    while cave.drop_sand().is_some() {
-        count += 1;
-    }
-    count
+    Cave::parse(input)
+        .with_source(Point::new(500, 0))
+        .settled_count()
 }
 
 fn part2(input: &str) -> i32 {
-    let mut cave = Cave::new(input)
+    Cave::parse(input)
         .with_source(Point::new(500, 0))
-        .with_floor(2);
-    let mut count = 0;
-    while cave.drop_sand().is_some() {
-        count += 1;
-    }
-    count
+        .with_floor(2)
+        .settled_count()
 }
 
 fn main() {

@@ -105,37 +105,53 @@ impl Outcome {
     }
 }
 
-fn parse_round(line: &str) -> Option<(&str, &str)> {
-    let mut parts = line.split_whitespace();
-    Some((parts.next()?, parts.next()?))
+struct Guide<'a>(&'a str);
+
+impl<'a> Guide<'a> {
+    fn parse(input: &'a str) -> Self {
+        Self(input)
+    }
+
+    fn round(line: &str) -> Option<(&str, &str)> {
+        let mut parts = line.split_whitespace();
+        Some((parts.next()?, parts.next()?))
+    }
+
+    fn score_as_moves(&self) -> i32 {
+        self.0
+            .lines()
+            .filter_map(|line| {
+                let (opponent_code, player_code) = Self::round(line)?;
+                let opponent = Move::from_opponent_code(opponent_code)?;
+                let player = Move::from_player_code(player_code)?;
+
+                let outcome = Outcome::determine(player, opponent);
+                Some(player.score() + outcome.score())
+            })
+            .sum()
+    }
+
+    fn score_as_outcomes(&self) -> i32 {
+        self.0
+            .lines()
+            .filter_map(|line| {
+                let (opponent_code, outcome_code) = Self::round(line)?;
+                let opponent = Move::from_opponent_code(opponent_code)?;
+                let desired_outcome = Outcome::from_code(outcome_code)?;
+
+                let player_move = opponent.move_for_outcome(desired_outcome);
+                Some(player_move.score() + desired_outcome.score())
+            })
+            .sum()
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    input
-        .lines()
-        .filter_map(|line| {
-            let (opponent_code, player_code) = parse_round(line)?;
-            let opponent = Move::from_opponent_code(opponent_code)?;
-            let player = Move::from_player_code(player_code)?;
-
-            let outcome = Outcome::determine(player, opponent);
-            Some(player.score() + outcome.score())
-        })
-        .sum()
+    Guide::parse(input).score_as_moves()
 }
 
 fn part2(input: &str) -> i32 {
-    input
-        .lines()
-        .filter_map(|line| {
-            let (opponent_code, outcome_code) = parse_round(line)?;
-            let opponent = Move::from_opponent_code(opponent_code)?;
-            let desired_outcome = Outcome::from_code(outcome_code)?;
-
-            let player_move = opponent.move_for_outcome(desired_outcome);
-            Some(player_move.score() + desired_outcome.score())
-        })
-        .sum()
+    Guide::parse(input).score_as_outcomes()
 }
 
 fn main() {

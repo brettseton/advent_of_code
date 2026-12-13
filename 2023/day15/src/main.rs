@@ -1,34 +1,5 @@
-use std::{fs, str::FromStr};
-
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let sequence = Sequence::new(&input);
-    return sequence.get_hashes();
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let sequence = Sequence::new(&input);
-    return sequence.get_box_score();
-}
-
-struct Sequence {
-    calcs: Vec<String>,
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 #[derive(Clone)]
 struct Lens {
@@ -36,21 +7,23 @@ struct Lens {
     focal_length: usize,
 }
 
+struct Sequence(Vec<String>);
+
 impl Sequence {
-    pub fn new(str: &str) -> Sequence {
-        return Sequence::from_str(str).expect("");
+    fn parse(input: &str) -> Self {
+        Self(input.split(',').map(String::from).collect())
     }
 
-    fn get_hashes(&self) -> usize {
-        self.calcs.iter().map(|calc| Sequence::get_hash(calc)).sum()
+    fn hash_sum(&self) -> usize {
+        self.0.iter().map(|calc| Self::hash(calc)).sum()
     }
 
-    fn get_box_score(&self) -> usize {
+    fn box_score(&self) -> usize {
         let mut boxes: Vec<Vec<Lens>> = vec![vec![]; 256];
-        for calc in self.calcs.iter() {
+        for calc in self.0.iter() {
             if calc.contains('-') {
                 if let Some((label, _operation)) = calc.split_once('-') {
-                    let hash = Sequence::get_hash(label);
+                    let hash = Self::hash(label);
 
                     match boxes[hash]
                         .iter()
@@ -64,7 +37,7 @@ impl Sequence {
                     }
                 }
             } else if let Some((label, focal_length_str)) = calc.split_once('=') {
-                let hash = Sequence::get_hash(label);
+                let hash = Self::hash(label);
                 let lens = Lens {
                     label: label.to_string(),
                     focal_length: focal_length_str.parse::<usize>().unwrap(),
@@ -84,7 +57,7 @@ impl Sequence {
             }
         }
 
-        return boxes
+        boxes
             .iter()
             .enumerate()
             .map(|(box_id, x)| {
@@ -93,52 +66,57 @@ impl Sequence {
                     .map(|(slot_id, lens)| (box_id + 1) * (slot_id + 1) * lens.focal_length)
                     .sum::<usize>()
             })
-            .sum();
+            .sum()
     }
 
-    fn get_hash(s: &str) -> usize {
+    fn hash(s: &str) -> usize {
         let mut sum = 0;
 
         for c in s.chars() {
             sum = (sum + c as usize) * 17 % 256;
         }
 
-        return sum;
+        sum
     }
 }
 
-#[derive(Debug)]
-struct SequenceError;
+fn part1(input: &str) -> usize {
+    Sequence::parse(input).hash_sum()
+}
 
-impl FromStr for Sequence {
-    type Err = SequenceError;
+fn part2(input: &str) -> usize {
+    Sequence::parse(input).box_score()
+}
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let calcs = s.split(',').map(String::from).collect::<Vec<String>>();
-        return Ok(Sequence { calcs });
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 1320);
     }
-}
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 1320);
-}
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 512283);
+    }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 512283);
-}
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 145);
+    }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 145);
-}
-
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 215827);
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 215827);
+    }
 }

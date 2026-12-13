@@ -182,23 +182,17 @@ impl CubeWrapping {
         let x = c % s;
 
         let (nr, nc, nf) = match (face_r, face_c, f) {
-            // Face 1: (0,2)
             (0, 2, Facing::Up) => (s, s - 1 - x, Facing::Down),
             (0, 2, Facing::Left) => (s, s + y, Facing::Down),
             (0, 2, Facing::Right) => (3 * s - 1 - y, 4 * s - 1, Facing::Left),
-            // Face 2: (1,0)
             (1, 0, Facing::Up) => (0, 3 * s - 1 - x, Facing::Down),
             (1, 0, Facing::Down) => (3 * s - 1, 3 * s - 1 - x, Facing::Up),
             (1, 0, Facing::Left) => (3 * s - 1, 4 * s - 1 - y, Facing::Up),
-            // Face 3: (1,1)
             (1, 1, Facing::Up) => (x, 2 * s, Facing::Right),
             (1, 1, Facing::Down) => (3 * s - 1 - x, 2 * s, Facing::Right),
-            // Face 4: (1,2)
             (1, 2, Facing::Right) => (2 * s, 4 * s - 1 - y, Facing::Down),
-            // Face 5: (2,2)
             (2, 2, Facing::Down) => (2 * s - 1, s - 1 - x, Facing::Up),
             (2, 2, Facing::Left) => (2 * s - 1, 2 * s - 1 - y, Facing::Up),
-            // Face 6: (2,3)
             (2, 3, Facing::Up) => (2 * s - 1 - x, 3 * s - 1, Facing::Left),
             (2, 3, Facing::Down) => (2 * s - 1 - x, 0, Facing::Right),
             (2, 3, Facing::Right) => (s - 1 - y, 3 * s - 1, Facing::Left),
@@ -215,23 +209,17 @@ impl CubeWrapping {
         let x = c % s;
 
         let (nr, nc, nf) = match (face_r, face_c, f) {
-            // Face 1: (0,1)
             (0, 1, Facing::Up) => (3 * s + x, 0, Facing::Right),
             (0, 1, Facing::Left) => (3 * s - 1 - y, 0, Facing::Right),
-            // Face 2: (0,2)
             (0, 2, Facing::Up) => (4 * s - 1, x, Facing::Up),
             (0, 2, Facing::Down) => (s + x, 2 * s - 1, Facing::Left),
             (0, 2, Facing::Right) => (3 * s - 1 - y, 2 * s - 1, Facing::Left),
-            // Face 3: (1,1)
             (1, 1, Facing::Left) => (2 * s, y, Facing::Down),
             (1, 1, Facing::Right) => (s - 1, 2 * s + y, Facing::Up),
-            // Face 4: (2,1)
             (2, 1, Facing::Down) => (3 * s + x, s - 1, Facing::Left),
             (2, 1, Facing::Right) => (s - 1 - y, 3 * s - 1, Facing::Left),
-            // Face 5: (2,0)
             (2, 0, Facing::Up) => (s + x, s, Facing::Right),
             (2, 0, Facing::Left) => (s - 1 - y, s, Facing::Right),
-            // Face 6: (3,0)
             (3, 0, Facing::Down) => (0, 2 * s + x, Facing::Down),
             (3, 0, Facing::Left) => (0, s + y, Facing::Down),
             (3, 0, Facing::Right) => (3 * s - 1, s + y, Facing::Up),
@@ -256,6 +244,28 @@ impl WrappingStrategy for CubeWrapping {
         } else {
             self.wrap_input(board, r, c, f)
         }
+    }
+}
+
+struct Puzzle {
+    board: Board,
+    instructions: Vec<Instruction>,
+}
+
+impl Puzzle {
+    fn parse(input: &str) -> Self {
+        let (map_part, path_part) = input.split_once("\n\n").unwrap();
+        Self {
+            board: Board::parse(map_part),
+            instructions: Instruction::parse_all(path_part),
+        }
+    }
+
+    fn password<S: FromBoard>(&self) -> i32 {
+        let strategy = S::from_board(&self.board);
+        let mut navigator = Navigator::new(&self.board);
+        navigator.follow_instructions(&self.board, &self.instructions, &strategy);
+        navigator.password()
     }
 }
 
@@ -303,24 +313,12 @@ impl Navigator {
     }
 }
 
-fn solve<S: FromBoard>(input: &str) -> i32 {
-    let (map_part, path_part) = input.split_once("\n\n").unwrap();
-    let board = Board::parse(map_part);
-    let instructions = Instruction::parse_all(path_part);
-    let strategy = S::from_board(&board);
-
-    let mut navigator = Navigator::new(&board);
-    navigator.follow_instructions(&board, &instructions, &strategy);
-
-    navigator.password()
-}
-
 fn part1(input: &str) -> i32 {
-    solve::<FlatWrapping>(input)
+    Puzzle::parse(input).password::<FlatWrapping>()
 }
 
 fn part2(input: &str) -> i32 {
-    solve::<CubeWrapping>(input)
+    Puzzle::parse(input).password::<CubeWrapping>()
 }
 
 fn main() {

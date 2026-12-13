@@ -1,34 +1,7 @@
-use std::{
-    collections::{HashMap, VecDeque},
-    fs,
-    str::FromStr,
-};
+use std::collections::{HashMap, VecDeque};
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let mut machine = Machine::new(&input);
-    machine.get_output()
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let mut machine = Machine::new(&input);
-    machine.get_output_lcm()
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 struct ModuleId(usize);
@@ -66,166 +39,11 @@ struct Machine {
 }
 
 impl Machine {
-    pub fn new(str: &str) -> Machine {
-        Machine::from_str(str).expect("Failed to parse machine")
-    }
-
-    pub fn get_output(&mut self) -> usize {
-        let mut high = 0;
-        let mut low = 0;
-        let mut queue: VecDeque<Signal> = VecDeque::with_capacity(1024);
-        let button_id = ModuleId(usize::MAX);
-
-        for _ in 0..1000 {
-            low += 1;
-            queue.push_back(Signal {
-                to: self.broadcaster_id,
-                from: button_id,
-                state: false,
-            });
-
-            while let Some(signal) = queue.pop_front() {
-                if signal.to.0 >= self.modules.len() {
-                    continue;
-                }
-
-                let module = &mut self.modules[signal.to.0];
-                let next_state = match &mut module.module_type {
-                    ModuleType::Broadcaster => Some(signal.state),
-                    ModuleType::FlipFlop { state } => {
-                        if signal.state {
-                            None
-                        } else {
-                            *state = !*state;
-                            Some(*state)
-                        }
-                    }
-                    ModuleType::Conjunction { remembered_pulses } => {
-                        remembered_pulses.insert(signal.from, signal.state);
-                        Some(!remembered_pulses.values().all(|&v| v))
-                    }
-                    ModuleType::Sink => None,
-                };
-
-                if let Some(state) = next_state {
-                    for &dest in &module.destinations {
-                        if state {
-                            high += 1;
-                        } else {
-                            low += 1;
-                        }
-                        queue.push_back(Signal {
-                            to: dest,
-                            from: module.id,
-                            state,
-                        });
-                    }
-                }
-            }
-        }
-
-        high * low
-    }
-
-    pub fn get_output_lcm(&mut self) -> usize {
-        let rx_id = match self.label_to_id.get("rx") {
-            Some(&id) => id,
-            None => return 0,
-        };
-
-        let rx_parent_idx = self
-            .modules
-            .iter()
-            .position(|m| m.destinations.contains(&rx_id));
-        let rx_parent_id = match rx_parent_idx {
-            Some(idx) => ModuleId(idx),
-            None => return 0,
-        };
-
-        let mut visited: HashMap<ModuleId, usize> = HashMap::new();
-        if let ModuleType::Conjunction { remembered_pulses } =
-            &self.modules[rx_parent_id.0].module_type
-        {
-            for &input_id in remembered_pulses.keys() {
-                visited.insert(input_id, 0);
-            }
-        } else {
-            return 0;
-        }
-
-        let mut queue: VecDeque<Signal> = VecDeque::with_capacity(1024);
-        let button_id = ModuleId(usize::MAX);
-
-        for i in 1..=usize::MAX {
-            queue.push_back(Signal {
-                to: self.broadcaster_id,
-                from: button_id,
-                state: false,
-            });
-
-            while let Some(signal) = queue.pop_front() {
-                if signal.to == rx_parent_id && signal.state {
-                    if let Some(val) = visited.get_mut(&signal.from)
-                        && *val == 0
-                    {
-                        *val = i;
-                    }
-
-                    if visited.values().all(|&v| v != 0) {
-                        return visited
-                            .values()
-                            .fold(1, |acc, &v| num::integer::lcm(acc, v));
-                    }
-                }
-
-                if signal.to.0 >= self.modules.len() {
-                    continue;
-                }
-
-                let module = &mut self.modules[signal.to.0];
-                let next_state = match &mut module.module_type {
-                    ModuleType::Broadcaster => Some(signal.state),
-                    ModuleType::FlipFlop { state } => {
-                        if signal.state {
-                            None
-                        } else {
-                            *state = !*state;
-                            Some(*state)
-                        }
-                    }
-                    ModuleType::Conjunction { remembered_pulses } => {
-                        remembered_pulses.insert(signal.from, signal.state);
-                        Some(!remembered_pulses.values().all(|&v| v))
-                    }
-                    ModuleType::Sink => None,
-                };
-
-                if let Some(state) = next_state {
-                    for &dest in &module.destinations {
-                        queue.push_back(Signal {
-                            to: dest,
-                            from: module.id,
-                            state,
-                        });
-                    }
-                }
-            }
-        }
-        0
-    }
-}
-
-#[derive(Debug)]
-struct MachineError;
-
-impl FromStr for Machine {
-    type Err = MachineError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+    fn parse(input: &str) -> Self {
         let mut label_to_id = HashMap::new();
         let mut raw_lines = Vec::new();
 
-        for line in s.lines() {
+        for line in input.lines() {
             if line.is_empty() {
                 continue;
             }
@@ -302,36 +120,203 @@ impl FromStr for Machine {
             }
         }
 
-        let broadcaster_id = *label_to_id.get("broadcaster").ok_or(MachineError)?;
+        let broadcaster_id = *label_to_id.get("broadcaster").expect("broadcaster");
 
-        Ok(Machine {
+        Self {
             modules,
             label_to_id,
             broadcaster_id,
-        })
+        }
+    }
+
+    fn lcm(a: usize, b: usize) -> usize {
+        let (mut x, mut y) = (a, b);
+        while y != 0 {
+            (x, y) = (y, x % y);
+        }
+        a / x * b
+    }
+
+    fn get_output(&mut self) -> usize {
+        let mut high = 0;
+        let mut low = 0;
+        let mut queue: VecDeque<Signal> = VecDeque::with_capacity(1024);
+        let button_id = ModuleId(usize::MAX);
+
+        for _ in 0..1000 {
+            low += 1;
+            queue.push_back(Signal {
+                to: self.broadcaster_id,
+                from: button_id,
+                state: false,
+            });
+
+            while let Some(signal) = queue.pop_front() {
+                if signal.to.0 >= self.modules.len() {
+                    continue;
+                }
+
+                let module = &mut self.modules[signal.to.0];
+                let next_state = match &mut module.module_type {
+                    ModuleType::Broadcaster => Some(signal.state),
+                    ModuleType::FlipFlop { state } => {
+                        if signal.state {
+                            None
+                        } else {
+                            *state = !*state;
+                            Some(*state)
+                        }
+                    }
+                    ModuleType::Conjunction { remembered_pulses } => {
+                        remembered_pulses.insert(signal.from, signal.state);
+                        Some(!remembered_pulses.values().all(|&v| v))
+                    }
+                    ModuleType::Sink => None,
+                };
+
+                if let Some(state) = next_state {
+                    for &dest in &module.destinations {
+                        if state {
+                            high += 1;
+                        } else {
+                            low += 1;
+                        }
+                        queue.push_back(Signal {
+                            to: dest,
+                            from: module.id,
+                            state,
+                        });
+                    }
+                }
+            }
+        }
+
+        high * low
+    }
+
+    fn get_output_lcm(&mut self) -> usize {
+        let rx_id = match self.label_to_id.get("rx") {
+            Some(&id) => id,
+            None => return 0,
+        };
+
+        let rx_parent_idx = self
+            .modules
+            .iter()
+            .position(|m| m.destinations.contains(&rx_id));
+        let rx_parent_id = match rx_parent_idx {
+            Some(idx) => ModuleId(idx),
+            None => return 0,
+        };
+
+        let mut visited: HashMap<ModuleId, usize> = HashMap::new();
+        if let ModuleType::Conjunction { remembered_pulses } =
+            &self.modules[rx_parent_id.0].module_type
+        {
+            for &input_id in remembered_pulses.keys() {
+                visited.insert(input_id, 0);
+            }
+        } else {
+            return 0;
+        }
+
+        let mut queue: VecDeque<Signal> = VecDeque::with_capacity(1024);
+        let button_id = ModuleId(usize::MAX);
+
+        for i in 1..=usize::MAX {
+            queue.push_back(Signal {
+                to: self.broadcaster_id,
+                from: button_id,
+                state: false,
+            });
+
+            while let Some(signal) = queue.pop_front() {
+                if signal.to == rx_parent_id && signal.state {
+                    if let Some(val) = visited.get_mut(&signal.from)
+                        && *val == 0
+                    {
+                        *val = i;
+                    }
+
+                    if visited.values().all(|&v| v != 0) {
+                        return visited.values().fold(1, |acc, &v| Machine::lcm(acc, v));
+                    }
+                }
+
+                if signal.to.0 >= self.modules.len() {
+                    continue;
+                }
+
+                let module = &mut self.modules[signal.to.0];
+                let next_state = match &mut module.module_type {
+                    ModuleType::Broadcaster => Some(signal.state),
+                    ModuleType::FlipFlop { state } => {
+                        if signal.state {
+                            None
+                        } else {
+                            *state = !*state;
+                            Some(*state)
+                        }
+                    }
+                    ModuleType::Conjunction { remembered_pulses } => {
+                        remembered_pulses.insert(signal.from, signal.state);
+                        Some(!remembered_pulses.values().all(|&v| v))
+                    }
+                    ModuleType::Sink => None,
+                };
+
+                if let Some(state) = next_state {
+                    for &dest in &module.destinations {
+                        queue.push_back(Signal {
+                            to: dest,
+                            from: module.id,
+                            state,
+                        });
+                    }
+                }
+            }
+        }
+        0
     }
 }
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 32000000);
+fn part1(input: &str) -> usize {
+    Machine::parse(input).get_output()
 }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 929810733);
+fn part2(input: &str) -> usize {
+    Machine::parse(input).get_output_lcm()
 }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 0);
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 231657829136023);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 32000000);
+    }
+
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 929810733);
+    }
+
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 0);
+    }
+
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 231657829136023);
+    }
 }

@@ -1,8 +1,6 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-type Pair = (usize, usize);
-
 #[derive(Debug, Clone, Copy)]
 struct Point {
     x: i32,
@@ -11,20 +9,20 @@ struct Point {
 }
 
 impl Point {
-    fn from_str(s: &str) -> Self {
-        let parts: Vec<&str> = s.split(',').collect();
+    fn parse(s: &str) -> Self {
+        let mut parts = s.split(',').map(|p| p.parse().unwrap());
         Point {
-            x: parts[0].parse().unwrap(),
-            y: parts[1].parse().unwrap(),
-            z: parts[2].parse().unwrap(),
+            x: parts.next().unwrap(),
+            y: parts.next().unwrap(),
+            z: parts.next().unwrap(),
         }
     }
 
-    fn distance_squared(&self, other: &Point) -> i64 {
+    fn distance_squared(&self, other: &Point) -> u64 {
         let dx = (self.x - other.x) as i64;
         let dy = (self.y - other.y) as i64;
         let dz = (self.z - other.z) as i64;
-        dx * dx + dy * dy + dz * dz
+        (dx * dx + dy * dy + dz * dz) as u64
     }
 }
 
@@ -33,82 +31,107 @@ struct Boxes {
 }
 
 impl Boxes {
-    fn from_str(input: &str) -> Self {
+    const INDEX_BITS: u32 = 10;
+    const DISTANCE_BITS: u32 = 64 - 2 * Self::INDEX_BITS;
+
+    fn parse(input: &str) -> Self {
         let points: Vec<Point> = input
             .lines()
             .map(|line| line.trim())
             .filter(|line| !line.is_empty())
-            .map(Point::from_str)
+            .map(Point::parse)
             .collect();
+        assert!(points.len() <= 1 << Self::INDEX_BITS);
         Boxes { points }
     }
 
-    fn len(&self) -> usize {
-        self.points.len()
+    fn unpack(key: u64) -> (usize, usize) {
+        let mask = (1 << Self::INDEX_BITS) - 1;
+        (
+            ((key >> Self::INDEX_BITS) & mask) as usize,
+            (key & mask) as usize,
+        )
     }
 
-    fn get_point(&self, index: usize) -> Point {
-        self.points[index]
-    }
-
-    fn sorted_pairs_by_distance(&self) -> Vec<Pair> {
+    fn packed_pairs(&self) -> Vec<u64> {
         let n = self.points.len();
-        let pair_count = n.saturating_sub(1) * n / 2;
-        let mut pairs_with_distance: Vec<(Pair, i64)> = Vec::with_capacity(pair_count);
-
+        let mut keys = Vec::with_capacity(n * n.saturating_sub(1) / 2);
         for i in 0..n {
             for j in (i + 1)..n {
-                let dist_sq = self.points[i].distance_squared(&self.points[j]);
-                pairs_with_distance.push(((i, j), dist_sq));
+                let dist = self.points[i].distance_squared(&self.points[j]);
+                assert!(dist < 1 << Self::DISTANCE_BITS);
+                keys.push(
+                    (dist << (2 * Self::INDEX_BITS)) | ((i as u64) << Self::INDEX_BITS) | j as u64,
+                );
             }
         }
-
-        pairs_with_distance.sort_by_key(|&(_, dist)| dist);
-        pairs_with_distance
-            .into_iter()
-            .map(|(pair, _)| pair)
-            .collect()
+        keys
     }
-}
 
-struct WiringPlan {
-    boxes: Boxes,
-    ordered_pairs: Vec<Pair>,
-    uf: UnionFind,
-}
-
-impl WiringPlan {
-    fn build_with_strategy<F>(input: &str, mut uf_factory: F) -> Self
-    where
-        F: FnMut(usize) -> UnionFind,
-    {
-        let boxes = Boxes::from_str(input);
-        let ordered_pairs = boxes.sorted_pairs_by_distance();
-        let uf = uf_factory(boxes.len());
-
-        WiringPlan {
-            boxes,
-            ordered_pairs,
-            uf,
+    fn nearest_pairs(&self, count: usize) -> Vec<(usize, usize)> {
+        let mut keys = self.packed_pairs();
+        let count = count.min(keys.len());
+        if count == 0 {
+            return Vec::new();
         }
+        keys.select_nth_unstable(count - 1);
+        keys.truncate(count);
+        keys.sort_unstable();
+        keys.into_iter().map(Self::unpack).collect()
     }
 
-    fn connect_first_n(&mut self, count: usize) {
-        self.uf
-            .connect_pairs(self.ordered_pairs.iter().copied(), count);
+    fn circuit_product(&self, target_connections: usize) -> i32 {
+        let mut uf = UnionFind::new(self.points.len());
+        for (i, j) in self.nearest_pairs(target_connections) {
+            uf.union(i, j);
+        }
+        uf.top_n_circuits(3)
+            .map(|sizes| sizes.iter().product::<usize>() as i32)
+            .expect("fewer than 3 circuits")
     }
 
-    fn connect_until_single_circuit(&mut self) -> Vec<Pair> {
-        self.uf
-            .connect_until_single_circuit(self.ordered_pairs.iter().copied())
+    fn last_edge_x_product(&self) -> i32 {
+        let (i, j) = self.last_mst_edge().expect("fewer than 2 boxes");
+        self.points[i].x * self.points[j].x
     }
 
-    fn top_n_circuits(&mut self, n: usize) -> Option<Vec<usize>> {
-        self.uf.top_n_circuits(n)
-    }
-
-    fn point(&self, index: usize) -> Point {
-        self.boxes.get_point(index)
+    fn last_mst_edge(&self) -> Option<(usize, usize)> {
+        let n = self.points.len();
+        if n < 2 {
+            return None;
+        }
+        let mut in_tree = vec![false; n];
+        let mut best = vec![u64::MAX; n];
+        let mut best_from = vec![0usize; n];
+        in_tree[0] = true;
+        for j in 1..n {
+            best[j] = self.points[0].distance_squared(&self.points[j]);
+        }
+        let mut longest = (0u64, 0usize, 0usize);
+        for _ in 1..n {
+            let mut next = usize::MAX;
+            let mut next_dist = u64::MAX;
+            for j in 0..n {
+                if !in_tree[j] && best[j] < next_dist {
+                    next_dist = best[j];
+                    next = j;
+                }
+            }
+            in_tree[next] = true;
+            if next_dist > longest.0 {
+                longest = (next_dist, best_from[next], next);
+            }
+            for j in 0..n {
+                if !in_tree[j] {
+                    let d = self.points[next].distance_squared(&self.points[j]);
+                    if d < best[j] {
+                        best[j] = d;
+                        best_from[j] = next;
+                    }
+                }
+            }
+        }
+        Some((longest.1, longest.2))
     }
 }
 
@@ -132,42 +155,26 @@ impl UnionFind {
         self.parent[x]
     }
 
-    fn union(&mut self, x: usize, y: usize) -> bool {
+    fn union(&mut self, x: usize, y: usize) {
         let root_x = self.find(x);
         let root_y = self.find(y);
-
         if root_x == root_y {
-            return false;
+            return;
         }
-
-        // Union by size to keep trees shallow.
-        if self.size[root_x] < self.size[root_y] {
-            self.parent[root_x] = root_y;
-            self.size[root_y] += self.size[root_x];
+        let (big, small) = if self.size[root_x] < self.size[root_y] {
+            (root_y, root_x)
         } else {
-            self.parent[root_y] = root_x;
-            self.size[root_x] += self.size[root_y];
-        }
-        true
-    }
-
-    fn get_circuit_sizes(&mut self) -> Vec<usize> {
-        let n = self.parent.len();
-        let mut seen_roots = std::collections::HashSet::new();
-        let mut sizes = Vec::new();
-
-        for i in 0..n {
-            let root = self.find(i);
-            if seen_roots.insert(root) {
-                sizes.push(self.size[root]);
-            }
-        }
-
-        sizes
+            (root_x, root_y)
+        };
+        self.parent[small] = big;
+        self.size[big] += self.size[small];
     }
 
     fn top_n_circuits(&mut self, n: usize) -> Option<Vec<usize>> {
-        let mut sizes = self.get_circuit_sizes();
+        let mut sizes: Vec<usize> = (0..self.parent.len())
+            .filter(|&i| self.parent[i] == i)
+            .map(|i| self.size[i])
+            .collect();
         if sizes.len() < n {
             return None;
         }
@@ -175,71 +182,22 @@ impl UnionFind {
         sizes.truncate(n);
         Some(sizes)
     }
-
-    fn is_single_circuit(&mut self) -> bool {
-        let n = self.parent.len();
-        if n == 0 {
-            return true;
-        }
-
-        let first_root = self.find(0);
-        for i in 1..n {
-            if self.find(i) != first_root {
-                return false;
-            }
-        }
-
-        true
-    }
-
-    fn connect_pairs<I>(&mut self, pairs: I, count: usize)
-    where
-        I: Iterator<Item = Pair>,
-    {
-        for (x, y) in pairs.take(count) {
-            self.union(x, y);
-        }
-    }
-
-    fn connect_until_single_circuit<I>(&mut self, pairs: I) -> Vec<Pair>
-    where
-        I: Iterator<Item = Pair>,
-    {
-        let mut connected_pairs = Vec::new();
-        for (i, j) in pairs {
-            if self.union(i, j) {
-                connected_pairs.push((i, j));
-                if self.is_single_circuit() {
-                    break;
-                }
-            }
-        }
-        connected_pairs
-    }
 }
 
-fn part1(input: &str, target_connections: usize) -> Option<i32> {
-    let mut plan = WiringPlan::build_with_strategy(input, UnionFind::new);
-    plan.connect_first_n(target_connections);
-    plan.top_n_circuits(3)
-        .map(|sizes| sizes.iter().product::<usize>() as i32)
+fn part1(input: &str, target_connections: usize) -> i32 {
+    Boxes::parse(input).circuit_product(target_connections)
 }
 
-fn part2(input: &str) -> Option<i32> {
-    let mut plan = WiringPlan::build_with_strategy(input, UnionFind::new);
-    let connected_pairs = plan.connect_until_single_circuit();
-
-    connected_pairs
-        .last()
-        .map(|&(i, j)| plan.point(i).x * plan.point(j).x)
+fn part2(input: &str) -> i32 {
+    Boxes::parse(input).last_edge_x_product()
 }
 
 fn main() {
-    println!("Part 1 test 1: {}", part1(TEST_INPUT_1, 10).unwrap_or(0));
-    println!("Part 1 test 2: {}", part1(TEST_INPUT_2, 1000).unwrap_or(0));
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1, 10));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2, 1000));
 
-    println!("Part 2 test 1: {}", part2(TEST_INPUT_1).unwrap_or(0));
-    println!("Part 2 test 2: {}", part2(TEST_INPUT_2).unwrap_or(0));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -248,21 +206,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1, 10), Some(40));
+        assert_eq!(part1(TEST_INPUT_1, 10), 40);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2, 1000), Some(68112));
+        assert_eq!(part1(TEST_INPUT_2, 1000), 68112);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1), Some(25272));
+        assert_eq!(part2(TEST_INPUT_1), 25272);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), Some(44543856));
+        assert_eq!(part2(TEST_INPUT_2), 44543856);
     }
 }

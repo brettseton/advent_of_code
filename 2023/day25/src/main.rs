@@ -1,177 +1,166 @@
-use std::{
-    collections::{HashMap, HashSet, VecDeque},
-    fs,
-    str::FromStr,
-};
+use std::collections::VecDeque;
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let wire_diagram = WireDiagram::new(&input);
-    wire_diagram.get_sum()
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 struct WireDiagram {
-    graph: HashMap<String, HashSet<String>>,
+    arc_heads: Vec<usize>,
+    arc_starts: Vec<usize>,
+    arc_order: Vec<usize>,
+}
+
+struct Flow<'a> {
+    diagram: &'a WireDiagram,
+    capacity: Vec<u8>,
+    parent_arc: Vec<usize>,
+    queue: VecDeque<usize>,
 }
 
 impl WireDiagram {
-    pub fn new(str: &str) -> WireDiagram {
-        WireDiagram::from_str(str).expect("")
+    const TARGET_CUT: usize = 3;
+    const UNSET: usize = usize::MAX;
+    const NAME_SPACE: usize = 26 * 26 * 26;
+
+    fn name_key(name: &str) -> usize {
+        let bytes = name.as_bytes();
+        assert!(bytes.len() == 3 && bytes.iter().all(u8::is_ascii_lowercase));
+        bytes
+            .iter()
+            .fold(0, |key, byte| key * 26 + usize::from(byte - b'a'))
+    }
+
+    fn parse(input: &str) -> Self {
+        let mut ids = vec![Self::UNSET; Self::NAME_SPACE];
+        let mut vertex_count = 0;
+        let mut edges: Vec<(usize, usize)> = Vec::new();
+        let mut id_of = |name: &str| {
+            let key = Self::name_key(name);
+            if ids[key] == Self::UNSET {
+                ids[key] = vertex_count;
+                vertex_count += 1;
+            }
+            ids[key]
+        };
+        for line in input.lines() {
+            let (label, links) = line.split_once(':').expect("label: links");
+            let from = id_of(label.trim());
+            for link in links.split_whitespace() {
+                edges.push((from, id_of(link)));
+            }
+        }
+
+        let mut arc_heads = Vec::with_capacity(edges.len() * 2);
+        let mut arc_tails = Vec::with_capacity(edges.len() * 2);
+        for &(a, b) in &edges {
+            arc_tails.push(a);
+            arc_heads.push(b);
+            arc_tails.push(b);
+            arc_heads.push(a);
+        }
+        let mut arc_starts = vec![0; vertex_count + 1];
+        for &tail in &arc_tails {
+            arc_starts[tail + 1] += 1;
+        }
+        for v in 0..vertex_count {
+            arc_starts[v + 1] += arc_starts[v];
+        }
+        let mut cursor = arc_starts.clone();
+        let mut arc_order = vec![0; arc_heads.len()];
+        for (arc, &tail) in arc_tails.iter().enumerate() {
+            arc_order[cursor[tail]] = arc;
+            cursor[tail] += 1;
+        }
+        Self {
+            arc_heads,
+            arc_starts,
+            arc_order,
+        }
+    }
+
+    fn vertex_count(&self) -> usize {
+        self.arc_starts.len() - 1
+    }
+
+    fn arcs_from(&self, vertex: usize) -> &[usize] {
+        &self.arc_order[self.arc_starts[vertex]..self.arc_starts[vertex + 1]]
     }
 
     fn get_sum(&self) -> usize {
-        let vertices: Vec<String> = self.graph.keys().cloned().collect();
-        let n = vertices.len();
-        let vertex_to_idx: HashMap<String, usize> = vertices
-            .iter()
-            .enumerate()
-            .map(|(i, v)| (v.clone(), i))
-            .collect();
-
-        // Try each vertex as source until we find a cut of size 3
+        let n = self.vertex_count();
+        let mut flow = Flow::new(self);
         let source = 0;
         for target in 1..n {
-            let (flow, partition) = self.ford_fulkerson(&vertices, &vertex_to_idx, source, target);
-            if flow == 3 {
-                return partition.len() * (self.graph.len() - partition.len());
+            if let Some(source_side) = flow.cut_of_size(source, target, Self::TARGET_CUT) {
+                return source_side * (n - source_side);
             }
         }
-
         panic!("No cut of size 3 found");
-    }
-
-    fn ford_fulkerson(
-        &self,
-        vertices: &[String],
-        vertex_to_idx: &HashMap<String, usize>,
-        source: usize,
-        target: usize,
-    ) -> (i32, HashSet<String>) {
-        let n = vertices.len();
-        let mut residual = vec![vec![0; n]; n];
-
-        // Initialize residual graph
-        for (v1, neighbors) in &self.graph {
-            let i = vertex_to_idx[v1];
-            for v2 in neighbors {
-                let j = vertex_to_idx[v2];
-                residual[i][j] = 1;
-            }
-        }
-
-        let mut total_flow = 0;
-
-        // Find augmenting paths using BFS
-        while let Some(path) = self.find_path(&residual, source, target) {
-            // Find minimum residual capacity along the path
-            let mut min_flow = i32::MAX;
-            for i in 0..path.len() - 1 {
-                min_flow = min_flow.min(residual[path[i]][path[i + 1]]);
-            }
-
-            // Update residual capacities
-            for i in 0..path.len() - 1 {
-                let u = path[i];
-                let v = path[i + 1];
-                residual[u][v] -= min_flow;
-                residual[v][u] += min_flow;
-            }
-
-            total_flow += min_flow;
-        }
-
-        // Find the partition (reachable vertices from source in residual graph)
-        let mut partition = HashSet::new();
-        let mut visited = vec![false; n];
-        let mut queue = VecDeque::new();
-        queue.push_back(source);
-        visited[source] = true;
-
-        while let Some(u) = queue.pop_front() {
-            partition.insert(vertices[u].clone());
-            for (v, visited_v) in visited.iter_mut().enumerate() {
-                if !*visited_v && residual[u][v] > 0 {
-                    *visited_v = true;
-                    queue.push_back(v);
-                }
-            }
-        }
-
-        (total_flow, partition)
-    }
-
-    fn find_path(&self, residual: &[Vec<i32>], source: usize, target: usize) -> Option<Vec<usize>> {
-        let n = residual.len();
-        let mut visited = vec![false; n];
-        let mut parent = vec![None; n];
-        let mut queue = VecDeque::new();
-
-        visited[source] = true;
-        queue.push_back(source);
-
-        while let Some(u) = queue.pop_front() {
-            for v in 0..n {
-                if !visited[v] && residual[u][v] > 0 {
-                    visited[v] = true;
-                    parent[v] = Some(u);
-                    queue.push_back(v);
-                }
-            }
-        }
-
-        if !visited[target] {
-            return None;
-        }
-
-        // Reconstruct path
-        let mut path = Vec::new();
-        let mut current = target;
-        while let Some(p) = parent[current] {
-            path.push(current);
-            current = p;
-        }
-        path.push(source);
-        path.reverse();
-        Some(path)
     }
 }
 
-#[derive(Debug)]
-struct WireDiagramError;
-
-impl FromStr for WireDiagram {
-    type Err = WireDiagramError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut graph: HashMap<String, HashSet<String>> = HashMap::new();
-        s.lines().for_each(|s| {
-            let [label_str, children_str] =
-                &s.split(':').map(String::from).collect::<Vec<String>>()[..]
-            else {
-                panic!()
-            };
-            let links = children_str
-                .split_whitespace()
-                .map(String::from)
-                .collect::<Vec<String>>();
-
-            for link in links.iter() {
-                let entry = graph.entry(link.to_string()).or_default();
-                entry.insert(label_str.to_string());
-                let new_entry = graph.entry(label_str.to_string()).or_default();
-                new_entry.insert(link.to_string());
-            }
-        });
-        Ok(WireDiagram { graph })
+impl<'a> Flow<'a> {
+    fn new(diagram: &'a WireDiagram) -> Self {
+        let n = diagram.vertex_count();
+        Self {
+            diagram,
+            capacity: vec![1; diagram.arc_heads.len()],
+            parent_arc: vec![WireDiagram::UNSET; n],
+            queue: VecDeque::with_capacity(n),
+        }
     }
+
+    fn reachable_count(&mut self, source: usize, target: usize) -> usize {
+        self.parent_arc.fill(WireDiagram::UNSET);
+        self.queue.clear();
+        self.queue.push_back(source);
+        let mut seen = 1;
+        self.parent_arc[source] = source;
+        while let Some(u) = self.queue.pop_front() {
+            for &arc in self.diagram.arcs_from(u) {
+                let v = self.diagram.arc_heads[arc];
+                if self.capacity[arc] > 0 && self.parent_arc[v] == WireDiagram::UNSET {
+                    self.parent_arc[v] = arc;
+                    seen += 1;
+                    if v == target {
+                        return seen;
+                    }
+                    self.queue.push_back(v);
+                }
+            }
+        }
+        seen
+    }
+
+    fn cut_of_size(&mut self, source: usize, target: usize, size: usize) -> Option<usize> {
+        self.capacity.fill(1);
+        let mut total = 0;
+        loop {
+            let seen = self.reachable_count(source, target);
+            if self.parent_arc[target] == WireDiagram::UNSET {
+                return (total == size).then_some(seen);
+            }
+            total += 1;
+            if total > size {
+                return None;
+            }
+            let mut v = target;
+            while v != source {
+                let arc = self.parent_arc[v];
+                self.capacity[arc] -= 1;
+                self.capacity[arc ^ 1] += 1;
+                v = self.diagram.arc_heads[arc ^ 1];
+            }
+        }
+    }
+}
+
+fn part1(input: &str) -> usize {
+    WireDiagram::parse(input).get_sum()
+}
+
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -179,14 +168,12 @@ mod tests {
     use super::*;
 
     #[test]
-    pub fn part1_test1() {
-        let ans = part1("input/test1.txt");
-        assert_eq!(ans, 54);
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 54);
     }
 
     #[test]
-    pub fn part1_test2() {
-        let ans = part1("input/test2.txt");
-        assert_eq!(ans, 562912);
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 562912);
     }
 }

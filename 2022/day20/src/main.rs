@@ -3,46 +3,105 @@ const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 const DECRYPTION_KEY: i64 = 811_589_153;
 
-fn solve(input: &str, key: i64, rounds: usize) -> i64 {
-    let numbers: Vec<i64> = input
-        .lines()
-        .filter(|l| !l.is_empty())
-        .map(|l| l.trim().parse::<i64>().unwrap() * key)
-        .collect();
+struct Mixer {
+    values: Vec<i64>,
+    blocks: Vec<Vec<u16>>,
+    block_of: Vec<u16>,
+}
 
-    let n = numbers.len();
-    let mut list: Vec<(usize, i64)> = numbers.into_iter().enumerate().collect();
+impl Mixer {
+    const BLOCK: usize = 256;
 
-    for _ in 0..rounds {
-        for i in 0..n {
-            let current_pos = list
-                .iter()
-                .position(|&(original_idx, _)| original_idx == i)
-                .unwrap();
+    fn parse(input: &str, key: i64) -> Self {
+        let values: Vec<i64> = input
+            .lines()
+            .filter(|l| !l.is_empty())
+            .map(|l| l.trim().parse::<i64>().unwrap() * key)
+            .collect();
+        assert!(values.len() <= usize::from(u16::MAX));
+        let order: Vec<u16> = (0..values.len() as u16).collect();
+        let mut mixer = Mixer {
+            block_of: vec![0; values.len()],
+            values,
+            blocks: Vec::new(),
+        };
+        mixer.rebuild(order);
+        mixer
+    }
 
-            let item = list.remove(current_pos);
-            let val = item.1;
+    fn flatten(&self) -> Vec<u16> {
+        self.blocks.iter().flatten().copied().collect()
+    }
 
-            let new_pos = (current_pos as i64 + val).rem_euclid(n as i64 - 1);
-            list.insert(new_pos as usize, item);
+    fn rebuild(&mut self, order: Vec<u16>) {
+        self.blocks.clear();
+        for (block, chunk) in order.chunks(Self::BLOCK).enumerate() {
+            for &id in chunk {
+                self.block_of[usize::from(id)] = block as u16;
+            }
+            self.blocks.push(chunk.to_vec());
         }
     }
 
-    let zero_pos = list.iter().position(|&(_, val)| val == 0).unwrap();
+    fn mix(&mut self) {
+        let modulus = self.values.len() as i64 - 1;
+        for id in 0..self.values.len() {
+            let block = usize::from(self.block_of[id]);
+            let within = self.blocks[block]
+                .iter()
+                .position(|&x| usize::from(x) == id)
+                .unwrap();
+            let before: usize = self.blocks[..block].iter().map(Vec::len).sum();
+            self.blocks[block].remove(within);
 
-    let v1 = list[(zero_pos + 1000) % n].1;
-    let v2 = list[(zero_pos + 2000) % n].1;
-    let v3 = list[(zero_pos + 3000) % n].1;
+            let to = (before as i64 + within as i64 + self.values[id]).rem_euclid(modulus) as usize;
+            let mut start = 0;
+            let mut target = self.blocks.len() - 1;
+            for (index, blk) in self.blocks.iter().enumerate() {
+                if to < start + blk.len() {
+                    target = index;
+                    break;
+                }
+                start += blk.len();
+            }
+            self.blocks[target].insert(to - start, id as u16);
+            self.block_of[id] = target as u16;
 
-    v1 + v2 + v3
+            if id % Self::BLOCK == Self::BLOCK - 1 {
+                let order = self.flatten();
+                self.rebuild(order);
+            }
+        }
+    }
+
+    fn grove_coordinates(&self) -> i64 {
+        let order = self.flatten();
+        let n = order.len();
+        let zero = order
+            .iter()
+            .position(|&id| self.values[usize::from(id)] == 0)
+            .unwrap();
+        [1000, 2000, 3000]
+            .iter()
+            .map(|offset| self.values[usize::from(order[(zero + offset) % n])])
+            .sum()
+    }
+
+    fn solve(input: &str, key: i64, rounds: usize) -> i64 {
+        let mut mixer = Mixer::parse(input, key);
+        for _ in 0..rounds {
+            mixer.mix();
+        }
+        mixer.grove_coordinates()
+    }
 }
 
 fn part1(input: &str) -> i64 {
-    solve(input, 1, 1)
+    Mixer::solve(input, 1, 1)
 }
 
 fn part2(input: &str) -> i64 {
-    solve(input, DECRYPTION_KEY, 10)
+    Mixer::solve(input, DECRYPTION_KEY, 10)
 }
 
 fn main() {

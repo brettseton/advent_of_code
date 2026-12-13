@@ -20,6 +20,7 @@ trait NumberParser {
     fn extract_numbers(&self, grid: &[Vec<char>]) -> Vec<i64>;
 }
 
+#[derive(Clone, Copy)]
 struct RowParser;
 impl NumberParser for RowParser {
     fn extract_numbers(&self, grid: &[Vec<char>]) -> Vec<i64> {
@@ -32,6 +33,7 @@ impl NumberParser for RowParser {
     }
 }
 
+#[derive(Clone, Copy)]
 struct ColumnParser;
 impl NumberParser for ColumnParser {
     fn extract_numbers(&self, grid: &[Vec<char>]) -> Vec<i64> {
@@ -69,75 +71,76 @@ impl Problem {
     }
 }
 
-fn parse_problems(input: &str) -> Vec<Problem> {
-    let grid: Vec<Vec<char>> = input.lines().map(|l| l.chars().collect()).collect();
-    if grid.is_empty() {
-        return Vec::new();
-    }
-    let max_len = grid.iter().map(|r| r.len()).max().unwrap_or(0);
+struct Worksheet(Vec<Problem>);
 
-    // Use the last line to identify problem boundaries based on operators
-    let last_row = grid.last().unwrap();
-    let split_indices: Vec<usize> = last_row
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &c)| if c == '+' || c == '*' { Some(i) } else { None })
-        .collect();
+impl Worksheet {
+    fn parse(input: &str) -> Self {
+        let grid: Vec<Vec<char>> = input.lines().map(|l| l.chars().collect()).collect();
+        if grid.is_empty() {
+            return Self(Vec::new());
+        }
+        let max_len = grid.iter().map(|r| r.len()).max().unwrap_or(0);
 
-    if split_indices.is_empty() || split_indices[0] != 0 {
-        return Vec::new();
-    }
+        let last_row = grid.last().unwrap();
+        let split_indices: Vec<usize> = last_row
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &c)| if c == '+' || c == '*' { Some(i) } else { None })
+            .collect();
 
-    let mut problems = Vec::new();
-
-    for i in 0..split_indices.len() {
-        let start = split_indices[i];
-        let end = if i + 1 < split_indices.len() {
-            split_indices[i + 1]
-        } else {
-            max_len
-        };
-
-        if start >= max_len {
-            continue;
+        if split_indices.is_empty() || split_indices[0] != 0 {
+            return Self(Vec::new());
         }
 
-        let mut prob_grid = Vec::with_capacity(grid.len());
-        for row in &grid {
-            let mut sub_row = Vec::with_capacity(end - start);
-            for x in start..end {
-                sub_row.push(*row.get(x).unwrap_or(&' '));
+        let mut problems = Vec::new();
+
+        for i in 0..split_indices.len() {
+            let start = split_indices[i];
+            let end = if i + 1 < split_indices.len() {
+                split_indices[i + 1]
+            } else {
+                max_len
+            };
+
+            if start >= max_len {
+                continue;
             }
-            prob_grid.push(sub_row);
+
+            let mut prob_grid = Vec::with_capacity(grid.len());
+            for row in &grid {
+                let mut sub_row = Vec::with_capacity(end - start);
+                for x in start..end {
+                    sub_row.push(*row.get(x).unwrap_or(&' '));
+                }
+                prob_grid.push(sub_row);
+            }
+
+            let op = match grid.last().and_then(|row| row.get(start)) {
+                Some('+') => Some(Operation::Add),
+                Some('*') => Some(Operation::Multiply),
+                _ => None,
+            };
+
+            problems.push(Problem {
+                grid: prob_grid,
+                op,
+            });
         }
 
-        let op = match grid.last().and_then(|row| row.get(start)) {
-            Some('+') => Some(Operation::Add),
-            Some('*') => Some(Operation::Multiply),
-            _ => None,
-        };
-
-        problems.push(Problem {
-            grid: prob_grid,
-            op,
-        });
+        Self(problems)
     }
 
-    problems
+    fn solve<P: NumberParser + Copy>(&self, parser: P) -> i64 {
+        self.0.iter().map(|p| p.solve(parser)).sum()
+    }
 }
 
 fn part1(input: &str) -> i64 {
-    parse_problems(input)
-        .iter()
-        .map(|p| p.solve(RowParser))
-        .sum()
+    Worksheet::parse(input).solve(RowParser)
 }
 
 fn part2(input: &str) -> i64 {
-    parse_problems(input)
-        .iter()
-        .map(|p| p.solve(ColumnParser))
-        .sum()
+    Worksheet::parse(input).solve(ColumnParser)
 }
 
 fn main() {

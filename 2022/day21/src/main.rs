@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::str::FromStr;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -30,21 +29,17 @@ enum Operator {
     Div,
 }
 
-impl TryFrom<char> for Operator {
-    type Error = String;
-
-    fn try_from(c: char) -> Result<Self, Self::Error> {
+impl Operator {
+    fn parse(c: char) -> Self {
         match c {
-            '+' => Ok(Self::Add),
-            '-' => Ok(Self::Sub),
-            '*' => Ok(Self::Mul),
-            '/' => Ok(Self::Div),
-            _ => Err(format!("Unknown operator: {}", c)),
+            '+' => Self::Add,
+            '-' => Self::Sub,
+            '*' => Self::Mul,
+            '/' => Self::Div,
+            _ => panic!("Unknown operator: {c}"),
         }
     }
-}
 
-impl Operator {
     fn apply(&self, left: i64, right: i64) -> i64 {
         match self {
             Self::Add => left + right,
@@ -78,63 +73,41 @@ enum Job {
     Operation(Monkey, Operator, Monkey),
 }
 
-impl FromStr for Job {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+impl Job {
+    fn parse(s: &str) -> Self {
         if let Ok(num) = s.parse::<i64>() {
-            Ok(Job::Number(num))
+            Self::Number(num)
         } else {
             let parts: Vec<&str> = s.split_whitespace().collect();
-            if parts.len() != 3 {
-                return Err(format!("Invalid job format: {}", s));
-            }
-            let left = Monkey::from(parts[0]);
-            let op = Operator::try_from(parts[1].chars().next().ok_or("Empty operator")?)?;
-            let right = Monkey::from(parts[2]);
-            Ok(Job::Operation(left, op, right))
+            assert!(parts.len() == 3, "Invalid job format: {s}");
+            let op = Operator::parse(parts[1].chars().next().expect("Empty operator"));
+            Self::Operation(Monkey::from(parts[0]), op, Monkey::from(parts[2]))
         }
-    }
-}
-
-struct MonkeyEntry {
-    name: Monkey,
-    job: Job,
-}
-
-impl FromStr for MonkeyEntry {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let parts: Vec<&str> = s.split(": ").collect();
-        if parts.len() != 2 {
-            return Err(format!("Invalid line format: {}", s));
-        }
-        let name = Monkey::from(parts[0]);
-        let job = Job::from_str(parts[1])?;
-        Ok(Self { name, job })
     }
 }
 
 struct Monkeys(HashMap<Monkey, Job>);
 
-impl FromStr for Monkeys {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let map = s
-            .lines()
-            .filter(|l| !l.is_empty())
-            .map(|l| {
-                let entry = MonkeyEntry::from_str(l)?;
-                Ok((entry.name, entry.job))
-            })
-            .collect::<Result<HashMap<_, _>, String>>()?;
-        Ok(Self(map))
-    }
-}
-
 impl Monkeys {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .lines()
+                .filter(|l| !l.is_empty())
+                .map(|l| {
+                    let (name, job) = l
+                        .split_once(": ")
+                        .unwrap_or_else(|| panic!("Invalid line format: {l}"));
+                    (Monkey::from(name), Job::parse(job))
+                })
+                .collect(),
+        )
+    }
+
+    fn root_value(&self) -> i64 {
+        self.evaluate(&Monkey::from(ROOT))
+    }
+
     fn evaluate(&self, name: &Monkey) -> i64 {
         match self
             .0
@@ -213,13 +186,11 @@ impl Monkeys {
 }
 
 fn part1(input: &str) -> i64 {
-    let monkeys = Monkeys::from_str(input).expect("Failed to parse monkeys");
-    monkeys.evaluate(&Monkey::from(ROOT))
+    Monkeys::parse(input).root_value()
 }
 
 fn part2(input: &str) -> i64 {
-    let monkeys = Monkeys::from_str(input).expect("Failed to parse monkeys");
-    monkeys.get_yell_number()
+    Monkeys::parse(input).get_yell_number()
 }
 
 fn main() {

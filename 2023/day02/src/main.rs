@@ -1,166 +1,142 @@
-use std::cmp::max;
-use std::fs::File;
-use std::io::{self, BufRead};
-use std::path::Path;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 const RED_LIMIT: u32 = 12;
 const GREEN_LIMIT: u32 = 13;
 const BLUE_LIMIT: u32 = 14;
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 answer: {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 answer: {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 answer: {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 answer: {}", ans);
-}
-
-fn part1(file_path: &str) -> u32 {
-    let mut sum = 0;
-
-    if let Ok(lines) = read_lines(file_path) {
-        for line in lines.map_while(Result::ok) {
-            let game_split: Vec<&str> = line.split(':').collect();
-            if game_split.len() != 2 {
-                println!("Error with line so skipping: {}", line);
-                continue;
-            }
-
-            let game_id = game_split[0]
-                .split_whitespace()
-                .nth(1)
-                .expect("No Game Id present")
-                .parse::<u32>()
-                .expect("Unable to parse Game Id");
-
-            if game_split[1].split(';').any(exceeds_limit) {
-                continue;
-            }
-            sum += game_id;
-        }
-    }
-    return sum;
-}
-
-fn part2(file_path: &str) -> u32 {
-    let mut sum = 0;
-
-    if let Ok(lines) = read_lines(file_path) {
-        for line in lines.map_while(Result::ok) {
-            let game_split: Vec<&str> = line.split(':').collect();
-            if game_split.len() != 2 {
-                println!("Error with line so skipping: {}", line);
-                continue;
-            }
-
-            let max_rgb = game_split[1]
-                .split(';')
-                .fold(RGB::default(), |acc, x| get_max(&acc, &get_rgb(x)));
-
-            sum += max_rgb.r * max_rgb.g * max_rgb.b;
-        }
-    }
-    return sum;
-}
-
-fn exceeds_limit(set: &str) -> bool {
-    //println!("Set: {}", set);
-    for roll in set.split(',') {
-        //println!("roll: {}", roll);
-        let amount = roll
-            .split_whitespace()
-            .next()
-            .expect("No roll count present")
-            .parse::<u32>()
-            .expect("Unable to parse roll count");
-        let color = roll.split_whitespace().nth(1).expect("No color present");
-        let limit = match color {
-            "red" => RED_LIMIT,
-            "green" => GREEN_LIMIT,
-            "blue" => BLUE_LIMIT,
-            _ => RED_LIMIT,
-        };
-
-        if amount > limit {
-            return true;
-        }
-    }
-    return false;
-}
-
 #[derive(Default)]
-struct RGB {
-    r: u32,
-    g: u32,
-    b: u32,
+struct Cubes {
+    red: u32,
+    green: u32,
+    blue: u32,
 }
 
-fn get_rgb(set: &str) -> RGB {
-    let mut rgb = RGB::default();
-    for roll in set.split(',') {
-        //println!("roll: {}", roll);
-        let amount = roll
-            .split_whitespace()
-            .next()
-            .expect("No roll count present")
-            .parse::<u32>()
-            .expect("Unable to parse roll count");
-        let color = roll.split_whitespace().nth(1).expect("No color present");
-        match color {
-            "red" => rgb.r = amount,
-            "green" => rgb.g = amount,
-            "blue" => rgb.b = amount,
-            _ => rgb.r = amount,
-        };
+impl Cubes {
+    fn parse(set: &str) -> Self {
+        let mut cubes = Self::default();
+        for roll in set.split(',') {
+            let mut parts = roll.split_whitespace();
+            let amount = parts
+                .next()
+                .expect("No roll count present")
+                .parse::<u32>()
+                .expect("Unable to parse roll count");
+            match parts.next().expect("No color present") {
+                "red" => cubes.red = amount,
+                "green" => cubes.green = amount,
+                "blue" => cubes.blue = amount,
+                color => panic!("Unknown color {color:?}"),
+            }
+        }
+        cubes
     }
-    return rgb;
+
+    fn within_limits(&self) -> bool {
+        self.red <= RED_LIMIT && self.green <= GREEN_LIMIT && self.blue <= BLUE_LIMIT
+    }
+
+    fn union(&self, other: &Self) -> Self {
+        Self {
+            red: self.red.max(other.red),
+            green: self.green.max(other.green),
+            blue: self.blue.max(other.blue),
+        }
+    }
+
+    fn power(&self) -> u32 {
+        self.red * self.green * self.blue
+    }
 }
 
-fn get_max(a: &RGB, b: &RGB) -> RGB {
-    let rgb = RGB {
-        r: max(a.r, b.r),
-        g: max(a.g, b.g),
-        b: max(a.b, b.b),
-    };
-    return rgb;
+struct Game {
+    id: u32,
+    sets: Vec<Cubes>,
 }
 
-// The output is wrapped in a Result to allow matching on errors
-// Returns an Iterator to the Reader of the lines of the file.
-fn read_lines<P>(filename: P) -> io::Result<io::Lines<io::BufReader<File>>>
-where
-    P: AsRef<Path>,
-{
-    let file = File::open(filename).expect("file not found");
-    Ok(io::BufReader::new(file).lines())
+impl Game {
+    fn parse(line: &str) -> Self {
+        let (header, sets) = line.split_once(':').expect("Missing ':' in game line");
+        let id = header
+            .split_whitespace()
+            .nth(1)
+            .expect("No Game Id present")
+            .parse::<u32>()
+            .expect("Unable to parse Game Id");
+        Self {
+            id,
+            sets: sets.split(';').map(Cubes::parse).collect(),
+        }
+    }
+
+    fn is_possible(&self) -> bool {
+        self.sets.iter().all(Cubes::within_limits)
+    }
+
+    fn minimum_cubes(&self) -> Cubes {
+        self.sets
+            .iter()
+            .fold(Cubes::default(), |acc, set| acc.union(set))
+    }
 }
 
-#[test]
-fn part1_test1() {
-    let result = part1("input/test1.txt");
-    assert_eq!(result, 8);
+struct Games(Vec<Game>);
+
+impl Games {
+    fn parse(input: &str) -> Self {
+        Self(input.lines().map(Game::parse).collect())
+    }
+
+    fn possible_id_sum(&self) -> u32 {
+        self.0
+            .iter()
+            .filter(|game| game.is_possible())
+            .map(|game| game.id)
+            .sum()
+    }
+
+    fn power_sum(&self) -> u32 {
+        self.0.iter().map(|game| game.minimum_cubes().power()).sum()
+    }
 }
 
-#[test]
-fn part1_test2() {
-    let result = part1("input/test2.txt");
-    assert_eq!(result, 2285);
+fn part1(input: &str) -> u32 {
+    Games::parse(input).possible_id_sum()
 }
 
-#[test]
-fn part2_test1() {
-    let result = part2("input/test1.txt");
-    assert_eq!(result, 2286);
+fn part2(input: &str) -> u32 {
+    Games::parse(input).power_sum()
 }
 
-#[test]
-fn part2_test2() {
-    let result = part2("input/test2.txt");
-    assert_eq!(result, 77021);
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 8);
+    }
+
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 2285);
+    }
+
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 2286);
+    }
+
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 77021);
+    }
 }

@@ -1,136 +1,32 @@
-use std::fs;
-use std::str::FromStr;
-
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 answer: {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 answer: {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 answer: {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 answer: {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let almanac = Almanac::new(&input);
-    let seed_destinations = almanac.get_seed_destinations();
-    return seed_destinations
-        .into_iter()
-        .min()
-        .expect("there will be a map");
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let almanac = Almanac::new(&input);
-    let seed_destinations = almanac.get_seed_range_destinations();
-
-    let min = seed_destinations.iter().map(|b| b.start).min().unwrap_or(0);
-    return min;
-}
-
-struct Almanac {
-    seeds: Vec<usize>,
-    maps: Vec<Map>,
-}
-
-impl Almanac {
-    pub fn new(str: &str) -> Almanac {
-        return Almanac::from_str(str).expect("Ctor from string failed");
-    }
-
-    pub fn get_seed_destinations(&self) -> Vec<usize> {
-        let mut destinations = Vec::new();
-        let mut seed_destination: usize;
-        for seed in self.seeds.iter() {
-            seed_destination = *seed;
-            for map in self.maps.iter() {
-                seed_destination = map.get_map_destination(seed_destination);
-            }
-            destinations.push(seed_destination);
-        }
-
-        return destinations;
-    }
-
-    pub fn get_seed_range_destinations(&self) -> Vec<SeedRange> {
-        let mut destinations = Vec::new();
-        for chunks in self.seeds.chunks(2) {
-            let seed_start = chunks[0];
-            let seed_range = chunks[1];
-            let mut seed_ranges = vec![SeedRange {
-                start: seed_start,
-                range: seed_range,
-            }];
-            for map in self.maps.iter() {
-                seed_ranges = map.get_map_destination_ranges(seed_ranges);
-            }
-            destinations.extend(seed_ranges);
-        }
-        return destinations;
-    }
-}
-
-#[derive(Debug)]
-struct AlmanacParseError;
-
-impl FromStr for Almanac {
-    type Err = AlmanacParseError;
-
-    fn from_str(str: &str) -> Result<Self, Self::Err> {
-        let seeds: Vec<usize>;
-        let maps: Vec<Map>;
-        if let [
-            seed_str,
-            seed_to_soil_str,
-            soil_to_fertilizer_str,
-            fertilizer_to_water_str,
-            water_to_light_str,
-            light_to_temperature_str,
-            temperature_to_humidity_str,
-            humidity_to_location_str,
-        ] = &str.split("\n\n").map(String::from).collect::<Vec<String>>()[..]
-        {
-            seeds = seed_str
-                .split(':')
-                .nth(1)
-                .expect("some seeds")
-                .split_whitespace()
-                .map(|x| x.parse::<usize>().expect("Unable to parse seeds"))
-                .collect();
-            let seed_to_soil_map = Map::new(seed_to_soil_str);
-            let soil_to_fertilizer_map = Map::new(soil_to_fertilizer_str);
-            let fertilizer_to_water_map = Map::new(fertilizer_to_water_str);
-            let water_to_light_map = Map::new(water_to_light_str);
-            let light_to_temperature_map = Map::new(light_to_temperature_str);
-            let temperature_to_humidity_map = Map::new(temperature_to_humidity_str);
-            let humidity_to_location_map = Map::new(humidity_to_location_str);
-
-            maps = vec![
-                seed_to_soil_map,
-                soil_to_fertilizer_map,
-                fertilizer_to_water_map,
-                water_to_light_map,
-                light_to_temperature_map,
-                temperature_to_humidity_map,
-                humidity_to_location_map,
-            ];
-        } else {
-            return Err(AlmanacParseError);
-        }
-
-        return Ok(Almanac { seeds, maps });
-    }
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 struct SeedRange {
     start: usize,
     range: usize,
+}
+
+struct SourceToDestination {
+    destination_start: usize,
+    source_start: usize,
+    range_length: usize,
+}
+
+impl SourceToDestination {
+    fn parse(line: &str) -> Self {
+        let values: Vec<usize> = line
+            .split_whitespace()
+            .map(|x| x.parse().expect("Unable to parse ranges"))
+            .collect();
+        let [destination_start, source_start, range_length] = values[..] else {
+            panic!("Expected three numbers in {line:?}");
+        };
+        Self {
+            destination_start,
+            source_start,
+            range_length,
+        }
+    }
 }
 
 struct Map {
@@ -138,25 +34,30 @@ struct Map {
 }
 
 impl Map {
-    pub fn new(str: &str) -> Map {
-        return Map::from_str(str).expect("Ctor from string failed");
+    fn parse(section: &str) -> Self {
+        Self {
+            source_to_destinations: section
+                .lines()
+                .skip(1)
+                .map(SourceToDestination::parse)
+                .collect(),
+        }
     }
 
-    pub fn get_map_destination(&self, start: usize) -> usize {
+    fn destination(&self, start: usize) -> usize {
         for source_to_destination in self.source_to_destinations.iter() {
             if start >= source_to_destination.source_start
                 && start <= source_to_destination.source_start + source_to_destination.range_length
             {
-                let destination = start - source_to_destination.source_start
+                return start - source_to_destination.source_start
                     + source_to_destination.destination_start;
-                return destination;
             }
         }
 
-        return start;
+        start
     }
 
-    pub fn get_map_destination_ranges(&self, seed_ranges: Vec<SeedRange>) -> Vec<SeedRange> {
+    fn destination_ranges(&self, seed_ranges: Vec<SeedRange>) -> Vec<SeedRange> {
         let mut all_destination_ranges = Vec::new();
         for seed_range in seed_ranges {
             let mut destination_ranges = Vec::new();
@@ -167,12 +68,8 @@ impl Map {
 
                 let seed_start = seed_range.start;
                 let seed_end = seed_range.start + seed_range.range - 1;
-
-                // Do the windows overlap
                 if seed_end >= start && seed_start <= end {
-                    // Remap everything in current seed range
                     if seed_start >= start && seed_end <= end {
-                        // No Split required as full range is mapped
                         let new_start =
                             seed_start - start + source_to_destination.destination_start;
                         let new_range = seed_range.range;
@@ -182,13 +79,6 @@ impl Map {
                         });
                         break;
                     } else if seed_start >= start && seed_end > end {
-                        // Split into two list
-                        // 1. middle full overlap
-                        // 2. overhang at end
-
-                        // 1. middle full overlap
-                        // Push the original list up to its max
-
                         let new_start =
                             seed_start - start + source_to_destination.destination_start;
                         let new_range = end - seed_start + 1;
@@ -197,37 +87,25 @@ impl Map {
                             start: new_start,
                             range: new_range,
                         });
-
-                        // 2. overhang at end
-                        // Find the destination for the remainder of the list
                         let split_start = end + 1;
                         let split_range = seed_end - end;
 
-                        let mut remaining_destinations =
-                            self.get_map_destination_ranges(vec![SeedRange {
-                                start: split_start,
-                                range: split_range,
-                            }]);
+                        let mut remaining_destinations = self.destination_ranges(vec![SeedRange {
+                            start: split_start,
+                            range: split_range,
+                        }]);
 
                         destination_ranges.append(&mut remaining_destinations);
                         break;
                     } else if seed_start < start && seed_end <= end {
-                        // Split into two list
-                        // 1. overhang at start
-                        // 2. middle full overlap
-
-                        // 1. overhang at start
                         let split_start = seed_start;
                         let split_range = start - seed_start;
 
-                        let mut remaining_destinations =
-                            self.get_map_destination_ranges(vec![SeedRange {
-                                start: split_start,
-                                range: split_range,
-                            }]);
+                        let mut remaining_destinations = self.destination_ranges(vec![SeedRange {
+                            start: split_start,
+                            range: split_range,
+                        }]);
                         destination_ranges.append(&mut remaining_destinations);
-
-                        // 2. middle full overlap
                         let new_start = source_to_destination.destination_start;
                         let new_range = seed_end - start + 1;
 
@@ -238,23 +116,14 @@ impl Map {
 
                         break;
                     } else if seed_start < start && seed_end > end {
-                        // Split into three list
-                        // 1. overhang at start
-                        // 2. middle full overlap
-                        // 3. overhang at end
-
-                        // 1. overhang at start
                         let split_start = seed_start;
                         let split_range = start - seed_start;
 
-                        let mut remaining_destinations =
-                            self.get_map_destination_ranges(vec![SeedRange {
-                                start: split_start,
-                                range: split_range,
-                            }]);
+                        let mut remaining_destinations = self.destination_ranges(vec![SeedRange {
+                            start: split_start,
+                            range: split_range,
+                        }]);
                         destination_ranges.append(&mut remaining_destinations);
-
-                        // 2. middle full overlap
                         let new_start = source_to_destination.destination_start;
                         let new_range = end - start + 1;
 
@@ -262,24 +131,19 @@ impl Map {
                             start: new_start,
                             range: new_range,
                         });
-
-                        // 3. overhang at end
                         let split_start = end + 1;
                         let split_range = seed_end - end;
 
-                        let mut remaining_destinations =
-                            self.get_map_destination_ranges(vec![SeedRange {
-                                start: split_start,
-                                range: split_range,
-                            }]);
+                        let mut remaining_destinations = self.destination_ranges(vec![SeedRange {
+                            start: split_start,
+                            range: split_range,
+                        }]);
                         destination_ranges.append(&mut remaining_destinations);
 
                         break;
                     }
                 }
             }
-
-            // No mappings found
             if destination_ranges.is_empty() {
                 destination_ranges.push(SeedRange {
                     start: seed_range.start,
@@ -288,84 +152,101 @@ impl Map {
             }
             all_destination_ranges.append(&mut destination_ranges);
         }
-        return all_destination_ranges;
+        all_destination_ranges
     }
 }
 
-#[derive(Debug)]
-struct MapsParseError;
-
-impl FromStr for Map {
-    type Err = MapsParseError;
-
-    fn from_str(str: &str) -> Result<Self, Self::Err> {
-        let mut source_to_destinations: Vec<SourceToDestination> = Vec::new();
-        // Skip 'seed-to-soil map:' name line
-        for line in str.lines().skip(1) {
-            source_to_destinations.push(SourceToDestination::new(line));
-        }
-
-        return Ok(Map {
-            source_to_destinations,
-        });
-    }
+struct Almanac {
+    seeds: Vec<usize>,
+    maps: Vec<Map>,
 }
 
-struct SourceToDestination {
-    destination_start: usize,
-    source_start: usize,
-    range_length: usize,
-}
-
-impl SourceToDestination {
-    pub fn new(str: &str) -> SourceToDestination {
-        return SourceToDestination::from_str(str).expect("Ctor from string failed");
-    }
-}
-
-#[derive(Debug)]
-struct SourceToDestinationParseError;
-
-impl FromStr for SourceToDestination {
-    type Err = SourceToDestinationParseError;
-
-    fn from_str(str: &str) -> Result<Self, Self::Err> {
-        if let [destination_start, source_start, range_length] = str
+impl Almanac {
+    fn parse(input: &str) -> Self {
+        let mut sections = input.split("\n\n");
+        let seeds = sections
+            .next()
+            .expect("some seeds")
+            .split(':')
+            .nth(1)
+            .expect("some seeds")
             .split_whitespace()
-            .map(|x| x.parse::<usize>().expect("Unable to parse ranges"))
-            .collect::<Vec<usize>>()[..]
-        {
-            return Ok(SourceToDestination {
-                destination_start,
-                source_start,
-                range_length,
-            });
+            .map(|x| x.parse().expect("Unable to parse seeds"))
+            .collect();
+        Self {
+            seeds,
+            maps: sections.map(Map::parse).collect(),
         }
+    }
 
-        return Err(SourceToDestinationParseError);
+    fn lowest_seed_location(&self) -> usize {
+        self.seeds
+            .iter()
+            .map(|&seed| {
+                self.maps
+                    .iter()
+                    .fold(seed, |value, map| map.destination(value))
+            })
+            .min()
+            .expect("there will be a map")
+    }
+
+    fn lowest_seed_range_location(&self) -> usize {
+        let mut lowest: Option<usize> = None;
+        for chunks in self.seeds.chunks(2) {
+            let mut seed_ranges = vec![SeedRange {
+                start: chunks[0],
+                range: chunks[1],
+            }];
+            for map in self.maps.iter() {
+                seed_ranges = map.destination_ranges(seed_ranges);
+            }
+            lowest = lowest
+                .into_iter()
+                .chain(seed_ranges.iter().map(|r| r.start))
+                .min();
+        }
+        lowest.unwrap_or(0)
     }
 }
 
-#[test]
-fn part1_test1() {
-    let result = part1("input/test1.txt");
-    assert_eq!(result, 35);
+fn part1(input: &str) -> usize {
+    Almanac::parse(input).lowest_seed_location()
 }
 
-#[test]
-fn part1_test2() {
-    let result = part1("input/test2.txt");
-    assert_eq!(result, 278755257);
+fn part2(input: &str) -> usize {
+    Almanac::parse(input).lowest_seed_range_location()
 }
 
-#[test]
-fn part2_test1() {
-    let result = part2("input/test1.txt");
-    assert_eq!(result, 46);
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
-#[test]
-fn part2_test2() {
-    let result = part2("input/test2.txt");
-    assert_eq!(result, 26829166);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 35);
+    }
+
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 278755257);
+    }
+
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 46);
+    }
+
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 26829166);
+    }
 }

@@ -1,155 +1,159 @@
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
+const TEST_INPUT_3: &str = include_str!("../input/test3.txt");
+
+struct CalibrationDocument<'a> {
+    lines: Vec<&'a str>,
+}
+
+impl<'a> CalibrationDocument<'a> {
+    fn parse(input: &'a str) -> Self {
+        Self {
+            lines: input.lines().collect(),
+        }
+    }
+
+    fn digit_sum(&self) -> u32 {
+        self.lines
+            .iter()
+            .map(|line| {
+                let first = line.chars().find(|ch| ch.is_ascii_digit());
+                let last = line.chars().rev().find(|ch| ch.is_ascii_digit());
+                let value = |c: Option<char>| c.map_or(0, |c| c.to_digit(10).unwrap());
+                value(first) * 10 + value(last)
+            })
+            .sum()
+    }
+
+    fn word_sum(&self) -> u32 {
+        self.lines.iter().map(|line| Self::line_value(line)).sum()
+    }
+
+    fn check_pattern(
+        mut iter: impl Iterator<Item = char>,
+        pattern: &str,
+        value: u32,
+    ) -> Option<u32> {
+        for expected_char in pattern.chars() {
+            if iter.next()? != expected_char {
+                return None;
+            }
+        }
+
+        iter.next();
+        Some(value)
+    }
+
+    fn check_pattern_rev(
+        iter: &mut std::iter::Peekable<std::iter::Rev<std::str::Chars>>,
+        pattern: &str,
+        value: u32,
+    ) -> Option<u32> {
+        let mut iter_clone = iter.clone();
+        for expected_char in pattern.chars() {
+            if iter_clone.next()? != expected_char {
+                return None;
+            }
+        }
+
+        iter_clone.next();
+        Some(value)
+    }
+
+    fn line_value(line: &str) -> u32 {
+        let mut d1 = 0;
+        let mut chars = line.chars().peekable();
+
+        while let Some(ch) = chars.next() {
+            if let Some(value) = match ch {
+                'o' => Self::check_pattern(&mut chars.clone(), "ne", 1),
+                't' => Self::check_pattern(&mut chars.clone(), "wo", 2)
+                    .or_else(|| Self::check_pattern(&mut chars.clone(), "hree", 3)),
+                'f' => Self::check_pattern(&mut chars.clone(), "our", 4)
+                    .or_else(|| Self::check_pattern(&mut chars.clone(), "ive", 5)),
+                's' => Self::check_pattern(&mut chars.clone(), "ix", 6)
+                    .or_else(|| Self::check_pattern(&mut chars.clone(), "even", 7)),
+                'e' => Self::check_pattern(&mut chars.clone(), "ight", 8),
+                'n' => Self::check_pattern(&mut chars.clone(), "ine", 9),
+                _ => None,
+            } {
+                d1 = value;
+                break;
+            }
+
+            if ch.is_ascii_digit() {
+                d1 = ch.to_digit(10).expect("couldn't get number");
+                break;
+            }
+        }
+
+        let mut d2 = 0;
+        let mut chars_rev = line.chars().rev().peekable();
+
+        while let Some(ch) = chars_rev.next() {
+            if let Some(value) = match ch {
+                'e' => Self::check_pattern_rev(&mut chars_rev, "no", 1)
+                    .or_else(|| Self::check_pattern_rev(&mut chars_rev, "erht", 3))
+                    .or_else(|| Self::check_pattern_rev(&mut chars_rev, "vif", 5))
+                    .or_else(|| Self::check_pattern_rev(&mut chars_rev, "nin", 9)),
+                'o' => Self::check_pattern_rev(&mut chars_rev, "wt", 2),
+                'r' => Self::check_pattern_rev(&mut chars_rev, "uof", 4),
+                'x' => Self::check_pattern_rev(&mut chars_rev, "is", 6),
+                'n' => Self::check_pattern_rev(&mut chars_rev, "eves", 7),
+                't' => Self::check_pattern_rev(&mut chars_rev, "hgie", 8),
+                _ => None,
+            } {
+                d2 = value;
+                break;
+            }
+
+            if ch.is_ascii_digit() {
+                d2 = ch.to_digit(10).expect("couldn't get number");
+                break;
+            }
+        }
+
+        d1 * 10 + d2
+    }
+}
+
+fn part1(input: &str) -> u32 {
+    CalibrationDocument::parse(input).digit_sum()
+}
+
+fn part2(input: &str) -> u32 {
+    CalibrationDocument::parse(input).word_sum()
+}
 
 fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 answer: {}", ans);
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 answer: {}", ans);
-
-    let ans = part2("input/test3.txt");
-    println!("part 2 test 1 answer: {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 answer: {}", ans);
+    println!("Part 2 test 3: {}", part2(TEST_INPUT_3));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
-fn part1(file_path: &str) -> u32 {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let mut sum = 0;
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    input.lines().for_each(|line| {
-        let c1 = line.chars().find(|ch| ch.is_ascii_digit());
-        let c2 = line.chars().rev().find(|ch| ch.is_ascii_digit());
-
-        let d1 = match c1 {
-            Some(c) => c.to_digit(10).unwrap(),
-            None => 0,
-        };
-
-        let d2 = match c2 {
-            Some(c) => c.to_digit(10).unwrap(),
-            None => 0,
-        };
-
-        sum += d1 * 10 + d2;
-    });
-
-    return sum;
-}
-
-fn part2(file_path: &str) -> u32 {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let mut sum = 0;
-    input.lines().for_each(|line| {
-        sum += get_number_from_string(line);
-    });
-    return sum;
-}
-
-fn check_pattern(mut iter: impl Iterator<Item = char>, pattern: &str, value: u32) -> Option<u32> {
-    for expected_char in pattern.chars() {
-        if iter.next()? != expected_char {
-            return None;
-        }
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 142);
     }
 
-    iter.next(); // Consume the last character of the pattern
-    return Some(value);
-}
-
-fn check_pattern_rev(
-    iter: &mut std::iter::Peekable<std::iter::Rev<std::str::Chars>>,
-    pattern: &str,
-    value: u32,
-) -> Option<u32> {
-    let mut iter_clone = iter.clone();
-    for expected_char in pattern.chars() {
-        if iter_clone.next()? != expected_char {
-            return None;
-        }
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 54953);
     }
 
-    iter_clone.next(); // Consume the last character of the pattern
-    return Some(value);
-}
-
-fn get_number_from_string(line: &str) -> u32 {
-    let mut d1 = 0;
-    let mut chars = line.chars().peekable();
-
-    while let Some(ch) = chars.next() {
-        if let Some(value) = match ch {
-            'o' => check_pattern(&mut chars.clone(), "ne", 1),
-            't' => check_pattern(&mut chars.clone(), "wo", 2)
-                .or_else(|| check_pattern(&mut chars.clone(), "hree", 3)),
-            'f' => check_pattern(&mut chars.clone(), "our", 4)
-                .or_else(|| check_pattern(&mut chars.clone(), "ive", 5)),
-            's' => check_pattern(&mut chars.clone(), "ix", 6)
-                .or_else(|| check_pattern(&mut chars.clone(), "even", 7)),
-            'e' => check_pattern(&mut chars.clone(), "ight", 8),
-            'n' => check_pattern(&mut chars.clone(), "ine", 9),
-            _ => None,
-        } {
-            d1 = value;
-            break;
-        }
-
-        if ch.is_ascii_digit() {
-            d1 = ch.to_digit(10).expect("couldn't get number");
-            break;
-        }
+    #[test]
+    fn test3_part2() {
+        assert_eq!(part2(TEST_INPUT_3), 281);
     }
 
-    let mut d2 = 0;
-    let mut chars_rev = line.chars().rev().peekable();
-
-    while let Some(ch) = chars_rev.next() {
-        if let Some(value) = match ch {
-            'e' => check_pattern_rev(&mut chars_rev, "no", 1)
-                .or_else(|| check_pattern_rev(&mut chars_rev, "erht", 3))
-                .or_else(|| check_pattern_rev(&mut chars_rev, "vif", 5))
-                .or_else(|| check_pattern_rev(&mut chars_rev, "nin", 9)),
-            'o' => check_pattern_rev(&mut chars_rev, "wt", 2),
-            'r' => check_pattern_rev(&mut chars_rev, "uof", 4),
-            'x' => check_pattern_rev(&mut chars_rev, "is", 6),
-            'n' => check_pattern_rev(&mut chars_rev, "eves", 7),
-            't' => check_pattern_rev(&mut chars_rev, "hgie", 8),
-            _ => None,
-        } {
-            d2 = value;
-            break;
-        }
-
-        if ch.is_ascii_digit() {
-            d2 = ch.to_digit(10).expect("couldn't get number");
-            break;
-        }
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 53868);
     }
-
-    return d1 * 10 + d2;
-}
-
-#[test]
-fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 142);
-}
-
-#[test]
-fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 54953);
-}
-
-#[test]
-fn part2_test1() {
-    let ans = part2("input/test3.txt");
-    assert_eq!(ans, 281);
-}
-
-#[test]
-fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 53868);
 }

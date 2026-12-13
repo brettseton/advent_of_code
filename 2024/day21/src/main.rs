@@ -1,5 +1,10 @@
 use std::collections::{HashMap, VecDeque};
-use std::fs;
+
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
+
+const DIRECTIONAL_ROBOTS: usize = 3;
+const DISTANT_ROBOTS: usize = 26;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy, Hash)]
 enum Keys {
@@ -22,6 +27,25 @@ enum Keys {
 }
 
 use Keys::*;
+
+impl Keys {
+    fn from_char(c: char) -> Self {
+        match c {
+            '0' => Key0,
+            '1' => Key1,
+            '2' => Key2,
+            '3' => Key3,
+            '4' => Key4,
+            '5' => Key5,
+            '6' => Key6,
+            '7' => Key7,
+            '8' => Key8,
+            '9' => Key9,
+            'A' => KeyA,
+            _ => unreachable!(),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Copy, Hash, Eq, PartialEq)]
 struct Point {
@@ -136,6 +160,36 @@ struct PathPair {
     to: Keys,
 }
 
+struct Code {
+    sequence: Vec<Keys>,
+    value: usize,
+}
+
+impl Code {
+    fn parse(line: &str) -> Self {
+        Self {
+            sequence: line.chars().map(Keys::from_char).collect(),
+            value: line[0..3].parse().unwrap(),
+        }
+    }
+}
+
+struct Codes(Vec<Code>);
+
+impl Codes {
+    fn parse(input: &str) -> Self {
+        Self(input.lines().map(Code::parse).collect())
+    }
+
+    fn total_complexity(&self, num_levels: usize) -> i64 {
+        let calculator = ComplexityCalculator::new();
+        self.0
+            .iter()
+            .map(|code| calculator.calculate_complexity(code, num_levels))
+            .sum()
+    }
+}
+
 struct ComplexityCalculator {
     numpad: Keypad,
     dpad: Keypad,
@@ -170,17 +224,16 @@ impl ComplexityCalculator {
         Self { numpad, dpad }
     }
 
-    fn calculate_complexity(&self, code: &str, num_levels: usize) -> i64 {
-        let (sequence, value) = parse_input(code);
+    fn calculate_complexity(&self, code: &Code, num_levels: usize) -> i64 {
         let mut total_len = 0;
         let mut previous_key = KeyA;
 
-        for &key in &sequence {
+        for &key in &code.sequence {
             total_len += self.find_min_moves(previous_key, key, num_levels);
             previous_key = key;
         }
 
-        total_len as i64 * value as i64
+        total_len as i64 * code.value as i64
     }
 
     fn compute_cost(
@@ -260,58 +313,20 @@ impl ComplexityCalculator {
     }
 }
 
-fn parse_input(input: &str) -> (Vec<Keys>, usize) {
-    let line = input.lines().next().unwrap();
-    (
-        line.chars().map(char_to_key).collect(),
-        line[0..3].parse().unwrap(),
-    )
-}
-
-fn char_to_key(c: char) -> Keys {
-    match c {
-        '0' => Key0,
-        '1' => Key1,
-        '2' => Key2,
-        '3' => Key3,
-        '4' => Key4,
-        '5' => Key5,
-        '6' => Key6,
-        '7' => Key7,
-        '8' => Key8,
-        '9' => Key9,
-        'A' => KeyA,
-        _ => unreachable!(),
-    }
-}
-
 fn part1(input: &str) -> i64 {
-    let calculator = ComplexityCalculator::new();
-    input
-        .lines()
-        .map(|code| calculator.calculate_complexity(code, 3))
-        .sum()
+    Codes::parse(input).total_complexity(DIRECTIONAL_ROBOTS)
 }
 
 fn part2(input: &str) -> i64 {
-    let calculator = ComplexityCalculator::new();
-    input
-        .lines()
-        .map(|code| calculator.calculate_complexity(code, 26))
-        .sum()
+    Codes::parse(input).total_complexity(DISTANT_ROBOTS)
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -320,29 +335,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 126384);
+        assert_eq!(part1(TEST_INPUT_1), 126384);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 174124);
+        assert_eq!(part1(TEST_INPUT_2), 174124);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 154115708116294);
+        assert_eq!(part2(TEST_INPUT_1), 154115708116294);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 216668579770346);
+        assert_eq!(part2(TEST_INPUT_2), 216668579770346);
     }
 }

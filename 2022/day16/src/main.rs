@@ -4,7 +4,6 @@ const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 const INFINITY: i32 = 1000;
-const MAX_TIME: usize = 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct ValveId(usize);
@@ -23,6 +22,15 @@ impl ValveMask {
 
     fn is_set(&self, id: ValveId) -> bool {
         (self.0 & (1 << id.0)) != 0
+    }
+
+    fn pop_lowest(&mut self) -> Option<ValveId> {
+        if self.0 == 0 {
+            return None;
+        }
+        let id = ValveId(self.0.trailing_zeros() as usize);
+        self.0 &= self.0 - 1;
+        Some(id)
     }
 
     fn as_usize(&self) -> usize {
@@ -49,69 +57,56 @@ struct ValveNetwork {
     nodes: Vec<ValveNode>,
     start_id: ValveId,
     flow_node_count: usize,
+    by_flow_descending: Vec<ValveId>,
 }
-
-#[derive(Debug)]
-struct ParseNetworkError(String);
-
-impl std::fmt::Display for ParseNetworkError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Failed to parse ValveNetwork: {}", self.0)
-    }
-}
-
-impl std::error::Error for ParseNetworkError {}
 
 struct NetworkBuilder<'a> {
     raw_data: Vec<RawValveInfo<'a>>,
 }
 
 impl<'a> NetworkBuilder<'a> {
-    fn parse(input: &'a str) -> Result<Self, ParseNetworkError> {
+    fn parse(input: &'a str) -> Self {
         let raw_data = input
             .lines()
             .filter(|line| !line.is_empty())
             .map(|line| {
                 let parts: Vec<&str> = line.split_whitespace().collect();
-                if parts.len() < 10 {
-                    return Err(ParseNetworkError(format!("Invalid line format: {}", line)));
-                }
+                assert!(parts.len() >= 10, "Invalid line format: {line}");
 
                 let name = parts[1];
                 let flow_rate = parts[4]
                     .trim_start_matches("rate=")
                     .trim_end_matches(';')
                     .parse::<i32>()
-                    .map_err(|e| ParseNetworkError(format!("Invalid flow rate: {}", e)))?;
+                    .unwrap_or_else(|e| panic!("Invalid flow rate: {e}"));
 
                 let neighbors = parts[9..]
                     .iter()
                     .map(|&s| s.trim_end_matches(','))
                     .collect();
 
-                Ok(RawValveInfo {
+                RawValveInfo {
                     name,
                     flow_rate,
                     neighbors,
-                })
+                }
             })
-            .collect::<Result<Vec<_>, _>>()?;
+            .collect();
 
-        Ok(Self { raw_data })
+        Self { raw_data }
     }
 
-    fn build(self) -> Result<ValveNetwork, ParseNetworkError> {
+    fn build(self) -> ValveNetwork {
         let mut all_names: Vec<&str> = self.raw_data.iter().map(|v| v.name).collect();
         all_names.sort_unstable();
 
         let name_to_idx: HashMap<&str, usize> =
             all_names.iter().enumerate().map(|(i, &n)| (n, i)).collect();
 
-        if !name_to_idx.contains_key("AA") {
-            return Err(ParseNetworkError(
-                "Starting valve 'AA' not found".to_string(),
-            ));
-        }
+        assert!(
+            name_to_idx.contains_key("AA"),
+            "Starting valve 'AA' not found"
+        );
 
         let n = all_names.len();
         let dist_matrix = self.compute_distance_matrix(n, &name_to_idx);
@@ -142,11 +137,16 @@ impl<'a> NetworkBuilder<'a> {
             distances: start_distances,
         });
 
-        Ok(ValveNetwork {
+        let mut by_flow_descending: Vec<ValveId> = (0..flow_node_count).map(ValveId).collect();
+        by_flow_descending
+            .sort_unstable_by_key(|id| std::cmp::Reverse(final_nodes[id.0].flow_rate));
+
+        ValveNetwork {
+            by_flow_descending,
             nodes: final_nodes,
             start_id: ValveId(flow_node_count),
             flow_node_count,
-        })
+        }
     }
 
     fn compute_distance_matrix(&self, n: usize, name_to_idx: &HashMap<&str, usize>) -> Vec<i32> {
@@ -201,6 +201,10 @@ impl<'a> NetworkBuilder<'a> {
 }
 
 impl ValveNetwork {
+    fn parse(input: &str) -> Self {
+        NetworkBuilder::parse(input).build()
+    }
+
     fn mask_count(&self) -> usize {
         1 << self.flow_node_count
     }
@@ -215,17 +219,12 @@ impl ValveNetwork {
 
     fn solve_for_subsets(&self, time_limit: i32) -> Vec<i32> {
         let mut max_pressures = vec![0; self.mask_count()];
-        // Memoization table: [valve_index][mask][time_remaining]
-        let time_dim = MAX_TIME + 1;
-        let mut memo = vec![-1; self.nodes.len() * self.mask_count() * time_dim];
-
         self.dfs(
             self.start_id,
             time_limit,
             ValveMask::new(),
             0,
             &mut max_pressures,
-            &mut memo,
         );
         self.sos_dp(max_pressures)
     }
@@ -237,33 +236,67 @@ impl ValveNetwork {
         mask: ValveMask,
         pressure: i32,
         max_pressures: &mut [i32],
-        memo: &mut [i32],
     ) {
         max_pressures[mask.as_usize()] = max_pressures[mask.as_usize()].max(pressure);
 
-        let time_dim = MAX_TIME + 1;
-        let memo_idx = (u.0 * self.mask_count() + mask.as_usize()) * time_dim + time as usize;
-        if memo[memo_idx] >= pressure {
+        let node = &self.nodes[u.0];
+        let mut remaining = ValveMask(self.max_mask() ^ mask.0);
+        while let Some(v) = remaining.pop_lowest() {
+            let time_left = time - node.distances[v.0] - 1;
+            if time_left > 0 {
+                let next_pressure = pressure + self.nodes[v.0].flow_rate * time_left;
+                self.dfs(v, time_left, mask.set(v), next_pressure, max_pressures);
+            }
+        }
+    }
+
+    fn best_pressure_with_helper(&self, time_limit: i32) -> i32 {
+        let subset_pressures = self.solve_for_subsets(time_limit);
+        let max_mask = self.max_mask();
+        self.iter_masks()
+            .map(|mask| {
+                let p1 = subset_pressures[mask.as_usize()];
+                let p2 = subset_pressures[mask.complement(max_mask).as_usize()];
+                p1 + p2
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    fn best_pressure(&self, time_limit: i32) -> i32 {
+        let mut best = 0;
+        self.dfs_bounded(self.start_id, time_limit, ValveMask::new(), 0, &mut best);
+        best
+    }
+
+    fn upper_bound(&self, time: i32, mask: ValveMask) -> i32 {
+        let mut bound = 0;
+        let mut slot_time = time - 2;
+        for &v in &self.by_flow_descending {
+            if slot_time <= 0 {
+                break;
+            }
+            if !mask.is_set(v) {
+                bound += self.nodes[v.0].flow_rate * slot_time;
+                slot_time -= 2;
+            }
+        }
+        bound
+    }
+
+    fn dfs_bounded(&self, u: ValveId, time: i32, mask: ValveMask, pressure: i32, best: &mut i32) {
+        *best = (*best).max(pressure);
+        if pressure + self.upper_bound(time, mask) <= *best {
             return;
         }
-        memo[memo_idx] = pressure;
 
         let node = &self.nodes[u.0];
-        for (v_idx, &dist) in node.distances.iter().enumerate() {
-            let v = ValveId(v_idx);
-            if !mask.is_set(v) {
-                let time_left = time - dist - 1;
-                if time_left > 0 {
-                    let next_pressure = pressure + self.nodes[v.0].flow_rate * time_left;
-                    self.dfs(
-                        v,
-                        time_left,
-                        mask.set(v),
-                        next_pressure,
-                        max_pressures,
-                        memo,
-                    );
-                }
+        let mut remaining = ValveMask(self.max_mask() ^ mask.0);
+        while let Some(v) = remaining.pop_lowest() {
+            let time_left = time - node.distances[v.0] - 1;
+            if time_left > 0 {
+                let next_pressure = pressure + self.nodes[v.0].flow_rate * time_left;
+                self.dfs_bounded(v, time_left, mask.set(v), next_pressure, best);
             }
         }
     }
@@ -280,36 +313,20 @@ impl ValveNetwork {
     }
 }
 
-fn part1(input: &str) -> Result<i32, ParseNetworkError> {
-    let network = NetworkBuilder::parse(input)?.build()?;
-    let subset_pressures = network.solve_for_subsets(30);
-    Ok(*subset_pressures.iter().max().unwrap_or(&0))
+fn part1(input: &str) -> i32 {
+    ValveNetwork::parse(input).best_pressure(30)
 }
 
-fn part2(input: &str) -> Result<i32, ParseNetworkError> {
-    let network = NetworkBuilder::parse(input)?.build()?;
-    let subset_pressures = network.solve_for_subsets(26);
-
-    let max_mask = network.max_mask();
-    let max_total = network
-        .iter_masks()
-        .map(|mask| {
-            let p1 = subset_pressures[mask.as_usize()];
-            let p2 = subset_pressures[mask.complement(max_mask).as_usize()];
-            p1 + p2
-        })
-        .max()
-        .unwrap_or(0);
-    Ok(max_total)
+fn part2(input: &str) -> i32 {
+    ValveNetwork::parse(input).best_pressure_with_helper(26)
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("Part 1 test 1: {}", part1(TEST_INPUT_1)?);
-    println!("Part 1 test 2: {}", part1(TEST_INPUT_2)?);
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 2 test 1: {}", part2(TEST_INPUT_1)?);
-    println!("Part 2 test 2: {}", part2(TEST_INPUT_2)?);
-    Ok(())
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -318,21 +335,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        assert_eq!(part1(TEST_INPUT_1).unwrap(), 1651);
+        assert_eq!(part1(TEST_INPUT_1), 1651);
     }
 
     #[test]
     fn test2_part1() {
-        assert_eq!(part1(TEST_INPUT_2).unwrap(), 1580);
+        assert_eq!(part1(TEST_INPUT_2), 1580);
     }
 
     #[test]
     fn test1_part2() {
-        assert_eq!(part2(TEST_INPUT_1).unwrap(), 1707);
+        assert_eq!(part2(TEST_INPUT_1), 1707);
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2).unwrap(), 2213);
+        assert_eq!(part2(TEST_INPUT_2), 2213);
     }
 }

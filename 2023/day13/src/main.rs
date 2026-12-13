@@ -1,59 +1,24 @@
-use std::{cmp::Ordering, fs, str::FromStr};
+use std::cmp::Ordering;
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let puzzle = Puzzle::new(&input);
-    return puzzle.get_mirror_location();
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let puzzle = Puzzle::new(&input);
-    return puzzle.get_mirror_location_with_smudge();
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 struct Puzzle {
     rows: Vec<AshRockMap>,
 }
 
 impl Puzzle {
-    pub fn new(str: &str) -> Puzzle {
-        return Puzzle::from_str(str).expect("");
+    fn parse(input: &str) -> Self {
+        let rows = input.split("\n\n").map(AshRockMap::parse).collect();
+        Self { rows }
     }
 
-    pub fn get_mirror_location(&self) -> usize {
-        return self.rows.iter().map(|x| x.get_mirror_location(0)).sum();
+    fn mirror_location(&self) -> usize {
+        self.rows.iter().map(|x| x.get_mirror_location(0)).sum()
     }
 
-    pub fn get_mirror_location_with_smudge(&self) -> usize {
-        let scores: Vec<usize> = self.rows.iter().map(|x| x.get_mirror_location(1)).collect();
-        return scores.iter().sum();
-    }
-}
-
-#[derive(Debug)]
-struct PuzzleError;
-
-impl FromStr for Puzzle {
-    type Err = PuzzleError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let rows = s.split("\n\n").map(AshRockMap::new).collect();
-        return Ok(Puzzle { rows });
+    fn mirror_location_with_smudge(&self) -> usize {
+        self.rows.iter().map(|x| x.get_mirror_location(1)).sum()
     }
 }
 
@@ -62,14 +27,15 @@ struct AshRockMap {
 }
 
 impl AshRockMap {
-    pub fn new(str: &str) -> AshRockMap {
-        return AshRockMap::from_str(str).expect("");
+    fn parse(input: &str) -> Self {
+        Self {
+            map: input.lines().map(|x| x.to_string()).collect(),
+        }
     }
 
-    pub fn get_mirror_location(&self, allowed_differences: usize) -> usize {
-        // Horizontal mirror
+    fn get_mirror_location(&self, allowed_differences: usize) -> usize {
         if let Some(match_index) =
-            AshRockMap::get_mirror_location_from_lines(&self.map, allowed_differences)
+            Self::get_mirror_location_from_lines(&self.map, allowed_differences)
         {
             return match_index * 100;
         }
@@ -91,17 +57,16 @@ impl AshRockMap {
             })
             .collect();
 
-        // Vertical mirror
         if let Some(match_index) =
-            AshRockMap::get_mirror_location_from_lines(&vertical_map, allowed_differences)
+            Self::get_mirror_location_from_lines(&vertical_map, allowed_differences)
         {
             return match_index;
         }
 
-        return 0;
+        0
     }
 
-    pub fn get_mirror_location_from_lines(
+    fn get_mirror_location_from_lines(
         lines: &[String],
         allowed_differences: usize,
     ) -> Option<usize> {
@@ -110,7 +75,7 @@ impl AshRockMap {
         for (index, line) in lines.iter().enumerate().skip(1) {
             let mut acc_differences = 0;
 
-            let num_differences = AshRockMap::get_differences(line, prev);
+            let num_differences = Self::get_differences(line, prev);
 
             match num_differences.cmp(&allowed_differences) {
                 Ordering::Greater => {
@@ -132,7 +97,7 @@ impl AshRockMap {
                 }
                 if let Some(check_up) = lines.get(index - i - 1) {
                     if let Some(check_down) = lines.get(index + i) {
-                        let num_differences = AshRockMap::get_differences(check_up, check_down);
+                        let num_differences = Self::get_differences(check_up, check_down);
 
                         if num_differences + acc_differences <= allowed_differences {
                             acc_differences += num_differences;
@@ -157,51 +122,54 @@ impl AshRockMap {
             prev = line;
         }
 
-        return None;
+        None
     }
 
-    pub fn get_differences(str1: &str, str2: &str) -> usize {
-        return str1
-            .chars()
+    fn get_differences(str1: &str, str2: &str) -> usize {
+        str1.chars()
             .zip(str2.chars())
             .filter(|&(c1, c2)| c1 != c2)
-            .count();
+            .count()
     }
 }
 
-#[derive(Debug)]
-struct AshRockMapError;
+fn part1(input: &str) -> usize {
+    Puzzle::parse(input).mirror_location()
+}
 
-impl FromStr for AshRockMap {
-    type Err = AshRockMapError;
+fn part2(input: &str) -> usize {
+    Puzzle::parse(input).mirror_location_with_smudge()
+}
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        return Ok(AshRockMap {
-            map: s.lines().map(|x| x.to_string()).collect::<Vec<String>>(),
-        });
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 405);
     }
-}
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 405);
-}
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 35691);
+    }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 35691);
-}
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 400);
+    }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 400);
-}
-
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 39037);
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 39037);
+    }
 }

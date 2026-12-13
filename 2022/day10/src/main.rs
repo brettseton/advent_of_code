@@ -9,29 +9,19 @@ const FIRST_SIGNAL_CYCLE: i32 = 20;
 const SIGNAL_CYCLE_STEP: i32 = 40;
 const MAX_SIGNAL_CYCLE: i32 = 220;
 
-use std::str::FromStr;
-
 #[derive(Debug, Clone, Copy)]
 enum Instruction {
     Noop,
     Addx(i32),
 }
 
-impl FromStr for Instruction {
-    type Err = &'static str;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut parts = s.split_whitespace();
+impl Instruction {
+    fn parse(line: &str) -> Option<Self> {
+        let mut parts = line.split_whitespace();
         match parts.next() {
-            Some("noop") => Ok(Instruction::Noop),
-            Some("addx") => {
-                let v = parts
-                    .next()
-                    .and_then(|p| p.parse().ok())
-                    .ok_or("Invalid addx value")?;
-                Ok(Instruction::Addx(v))
-            }
-            _ => Err("Unknown instruction"),
+            Some("noop") => Some(Instruction::Noop),
+            Some("addx") => Some(Instruction::Addx(parts.next()?.parse().ok()?)),
+            _ => None,
         }
     }
 }
@@ -41,7 +31,7 @@ struct Cpu<'a> {
 }
 
 impl<'a> Cpu<'a> {
-    fn new(input: &'a str) -> Self {
+    fn parse(input: &'a str) -> Self {
         Self { input }
     }
 
@@ -50,7 +40,7 @@ impl<'a> Cpu<'a> {
         let mut history = Vec::with_capacity(240);
 
         for line in self.input.lines() {
-            if let Ok(ins) = line.trim().parse::<Instruction>() {
+            if let Some(ins) = Instruction::parse(line.trim()) {
                 match ins {
                     Instruction::Noop => {
                         history.push(x);
@@ -64,6 +54,22 @@ impl<'a> Cpu<'a> {
             }
         }
         history
+    }
+
+    fn signal_strength(&self) -> i32 {
+        self.get_register_history()
+            .iter()
+            .enumerate()
+            .map(|(i, &x)| (i as i32 + 1, x))
+            .filter(|(cycle, _)| {
+                (*cycle - FIRST_SIGNAL_CYCLE) % SIGNAL_CYCLE_STEP == 0 && *cycle <= MAX_SIGNAL_CYCLE
+            })
+            .map(|(cycle, x)| cycle * x)
+            .sum()
+    }
+
+    fn render(&self) -> String {
+        Screen::render(&self.get_register_history())
     }
 }
 
@@ -93,29 +99,19 @@ impl Screen {
 }
 
 fn part1(input: &str) -> i32 {
-    Cpu::new(input)
-        .get_register_history()
-        .iter()
-        .enumerate()
-        .map(|(i, &x)| (i as i32 + 1, x))
-        .filter(|(cycle, _)| {
-            (*cycle - FIRST_SIGNAL_CYCLE) % SIGNAL_CYCLE_STEP == 0 && *cycle <= MAX_SIGNAL_CYCLE
-        })
-        .map(|(cycle, x)| cycle * x)
-        .sum()
+    Cpu::parse(input).signal_strength()
 }
 
 fn part2(input: &str) -> String {
-    let history = Cpu::new(input).get_register_history();
-    Screen::render(&history)
+    Cpu::parse(input).render()
 }
 
 fn main() {
     println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
     println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 2 test 1:\n{}", part2(TEST_INPUT_1));
-    println!("Part 2 test 2:\n{}", part2(TEST_INPUT_2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -134,32 +130,35 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        let expected = [
-            "##..##..##..##..##..##..##..##..##..##..",
-            "###...###...###...###...###...###...###.",
-            "####....####....####....####....####....",
-            "#####.....#####.....#####.....#####.....",
-            "######......######......######......####",
-            "#######.......#######.......#######.....",
-            "",
-        ]
-        .join("\n");
-        assert_eq!(part2(TEST_INPUT_1), expected);
+        assert_eq!(
+            part2(TEST_INPUT_1),
+            [
+                "##..##..##..##..##..##..##..##..##..##..",
+                "###...###...###...###...###...###...###.",
+                "####....####....####....####....####....",
+                "#####.....#####.....#####.....#####.....",
+                "######......######......######......####",
+                "#######.......#######.......#######.....",
+                "",
+            ]
+            .join("\n")
+        );
     }
 
     #[test]
     fn test2_part2() {
-        //FCJAPJRE
-        let expected = [
-            "####..##....##..##..###....##.###..####.",
-            "#....#..#....#.#..#.#..#....#.#..#.#....",
-            "###..#.......#.#..#.#..#....#.#..#.###..",
-            "#....#.......#.####.###.....#.###..#....",
-            "#....#..#.#..#.#..#.#....#..#.#.#..#....",
-            "#.....##...##..#..#.#.....##..#..#.####.",
-            "",
-        ]
-        .join("\n");
-        assert_eq!(part2(TEST_INPUT_2), expected);
+        assert_eq!(
+            part2(TEST_INPUT_2),
+            [
+                "####..##....##..##..###....##.###..####.",
+                "#....#..#....#.#..#.#..#....#.#..#.#....",
+                "###..#.......#.#..#.#..#....#.#..#.###..",
+                "#....#.......#.####.###.....#.###..#....",
+                "#....#..#.#..#.#..#.#....#..#.#.#..#....",
+                "#.....##...##..#..#.#.....##..#..#.####.",
+                "",
+            ]
+            .join("\n")
+        );
     }
 }

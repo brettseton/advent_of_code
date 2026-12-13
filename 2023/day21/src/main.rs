@@ -1,343 +1,167 @@
-use std::{cmp::Ordering, collections::VecDeque, fs, str::FromStr};
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn main() {
-    let ans = part1("input/test1.txt", 6);
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt", 64);
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2_1("input/test1.txt", 500);
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str, steps: usize) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let garden = Garden::new(&input);
-    let (start_x, start_y) = garden.get_start();
-    let start_step = Step {
-        count: 0,
-        x: start_x as isize,
-        y: start_y as isize,
-    };
-    return garden.get_reached(&start_step, steps, &Garden::get_connected);
-}
-
-fn part2_1(file_path: &str, steps: usize) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let garden = Garden::new(&input);
-    let (start_x, start_y) = garden.get_start();
-    let start_step = Step {
-        count: 0,
-        x: start_x as isize,
-        y: start_y as isize,
-    };
-
-    return garden.get_reached(&start_step, steps, &Garden::get_connected_wrapping);
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let garden = Garden::new(&input);
-    let (start_x, start_y) = garden.get_start();
-    let start_step = Step {
-        count: 0,
-        x: start_x as isize,
-        y: start_y as isize,
-    };
-
-    let n = 26501365;
-    let x_max = n / garden.width;
-    let rem = n % garden.width;
-    println!("div: {}, rem: {}", x_max, rem);
-
-    let mut y = vec![];
-    for x in [0, 2, 4] {
-        y.push(garden.get_reached(
-            &start_step,
-            garden.width * x + rem,
-            &Garden::get_connected_wrapping,
-        ));
-    }
-
-    // Equation is in the following form
-    // y(x) = a*x^2 + bx + c
-    // find a, b, c using x and y
-    // points for my input are {x, y} => {0, 3921}, {2, 96749}, {4, 312993}
-    // when x = 0, c = y[0] = 3921
-    // y = 0a + 0b + c
-    // c = 3921                        -- used below
-    //
-    // when x = 2, y = y[1] = 96749
-    // y = 4a + 2b + c
-    // rearrange
-    // 2b = y - 4a - c
-    // 2b = 96749 - 4a - c             -- Equation 1
-    //
-    // when x = 4, y = y[2] = 312993
-    // y = 16a + 4b + c
-    // sub in Equation 1 and then we solve for a
-    // y = 16a + 2(96749 - 4a - c) + c
-    // y = 8a + 2(96749) - c
-    // 8a = y - 2(96749) + c
-    // a = (y - 2(96749) + c)/8
-    // a = (y[2] - 2 * y[1] + c)/ 8    -- used below
-    //
-    // use this for b in Equation 1
-    // 2b = 96749 - 4a - c
-    // b = (96749 - 4a - c)/ 2
-    // b = (y[1] - 4a - c)/ 2          -- used below
-
-    let c = y[0]; // 3921;
-    let a = (y[2] - 2 * y[1] + c) / 8; // (312993 - 2 * 96749 + c ) / 8
-    let b = (y[1] - 4 * a - c) / 2; // (96749 - 4 * a - c)/2
-
-    println!("{}x^2 + {}x + {}", a, b, c);
-
-    return a * x_max * x_max + b * x_max + c;
-}
-
-#[derive(PartialEq, Eq, Clone)]
-enum Direction {
-    North,
-    East,
-    South,
-    West,
-}
-
-impl Direction {
-    pub fn to_usize(&self) -> usize {
-        match self {
-            Self::North => 0,
-            Self::East => 1,
-            Self::South => 2,
-            Self::West => 3,
-        }
-    }
-
-    pub fn get_delta(&self) -> (isize, isize) {
-        match self {
-            Self::North => (0, -1),
-            Self::East => (1, 0),
-            Self::South => (0, 1),
-            Self::West => (-1, 0),
-        }
-    }
-}
-
-impl Ord for Direction {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.to_usize().cmp(&other.to_usize())
-    }
-}
-
-impl PartialOrd for Direction {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-#[derive(Clone, Eq, PartialEq)]
-struct Step {
-    count: usize,
-    x: isize,
-    y: isize,
+#[derive(Clone, Copy)]
+enum Tiling {
+    Single,
+    Infinite,
 }
 
 struct Garden {
-    grid: Vec<Vec<char>>,
+    open: Vec<bool>,
+    stride: usize,
     width: usize,
     height: usize,
+    start: (usize, usize),
 }
 
 impl Garden {
-    pub fn new(str: &str) -> Garden {
-        return Garden::from_str(str).expect("");
-    }
+    const DIRECT_LIMIT: usize = 1000;
 
-    fn get_reached(
-        &self,
-        start: &Step,
-        max_steps: usize,
-        get_neighbors: &dyn Fn(&Self, &Step) -> Vec<Option<Step>>,
-    ) -> usize {
-        let mut queue = VecDeque::new();
-        queue.push_back(start.clone());
-
-        let map_count = ((max_steps / self.width) + 1) * 4;
-        let mut visited_map: Vec<Vec<usize>> =
-            vec![vec![usize::MAX; self.width * map_count]; self.height * map_count];
-
-        let (start_x, start_y) = self.get_start();
-        let start_x_offset = (self.width * map_count) / 2 + start_x;
-        let start_y_offset = (self.height * map_count) / 2 + start_y;
-
-        while let Some(step) = queue.pop_front() {
-            if step.count == max_steps {
-                break;
-            }
-
-            let steps = get_neighbors(self, &step);
-
-            for step in steps.into_iter().flatten() {
-                let grid_x = start_x_offset.checked_add_signed(step.x).unwrap();
-                let grid_y = start_y_offset.checked_add_signed(step.y).unwrap();
-                if step.count < visited_map[grid_y][grid_x] {
-                    visited_map[grid_y][grid_x] = step.count;
-                    queue.push_back(step);
+    fn parse(input: &str) -> Self {
+        let width = input.lines().next().expect("rows").len();
+        let height = input.lines().count();
+        let stride = width + 1;
+        let mut open = vec![false; stride * (height + 1)];
+        let mut start = None;
+        for (y, line) in input.lines().enumerate() {
+            assert_eq!(line.len(), width);
+            for (x, tile) in line.bytes().enumerate() {
+                open[y * stride + x] = tile != b'#';
+                if tile == b'S' {
+                    start = Some((x, y));
                 }
             }
         }
-
-        let mut even_count: usize = 0;
-        let mut odd_count: usize = 0;
-        for line in visited_map.iter() {
-            let _out: String = line
-                .iter()
-                .map(|&x| {
-                    if x == usize::MAX {
-                        return '#';
-                    }
-                    match x % 2 {
-                        0 => {
-                            even_count += 1;
-                            return 'E';
-                        }
-                        1 => {
-                            odd_count += 1;
-                            return 'O';
-                        }
-                        _ => panic!(),
-                    }
-                })
-                .collect();
-            //println!("{}", _out);
-        }
-
-        println!(
-            "steps: {}, even: {}, odd: {}",
-            max_steps, even_count, odd_count
-        );
-        if max_steps % 2 == 1 {
-            return odd_count;
-        } else {
-            return even_count;
-        }
-    }
-
-    pub fn get_connected(&self, step: &Step) -> Vec<Option<Step>> {
-        return vec![
-            self.get_next(step, Direction::North),
-            self.get_next(step, Direction::South),
-            self.get_next(step, Direction::East),
-            self.get_next(step, Direction::West),
-        ];
-    }
-
-    pub fn get_next(&self, previous: &Step, traveling: Direction) -> Option<Step> {
-        let (dx, dy) = traveling.get_delta();
-
-        let new_x = previous.x + dx;
-        let new_y = previous.y + dy;
-        if new_x >= 0
-            && new_x < self.width.try_into().unwrap()
-            && new_y >= 0
-            && new_y < self.height.try_into().unwrap()
-            && self.grid[new_y as usize][new_x as usize] != '#'
-        {
-            return Some(Step {
-                x: new_x,
-                y: new_y,
-                count: previous.count + 1,
-            });
-        }
-
-        return None;
-    }
-
-    pub fn get_connected_wrapping(&self, step: &Step) -> Vec<Option<Step>> {
-        return vec![
-            self.get_next_wrapping(step, Direction::North),
-            self.get_next_wrapping(step, Direction::South),
-            self.get_next_wrapping(step, Direction::East),
-            self.get_next_wrapping(step, Direction::West),
-        ];
-    }
-
-    pub fn get_next_wrapping(&self, previous: &Step, traveling: Direction) -> Option<Step> {
-        let (dx, dy) = traveling.get_delta();
-
-        let new_x: isize = previous.x + dx;
-        let new_y: isize = previous.y + dy;
-        let grid_x: usize = usize::try_from(new_x.rem_euclid(self.width.try_into().unwrap()))
-            .expect("this is usize");
-        let grid_y: usize = usize::try_from(new_y.rem_euclid(self.height.try_into().unwrap()))
-            .expect("this is usize");
-        if self.grid[grid_y][grid_x] != '#' {
-            return Some(Step {
-                x: new_x,
-                y: new_y,
-                count: previous.count + 1,
-            });
-        }
-
-        return None;
-    }
-
-    pub fn get_start(&self) -> (usize, usize) {
-        for (y, row) in self.grid.iter().enumerate() {
-            if let Some(x) = row.iter().position(|&tile| tile == 'S') {
-                return (x, y);
-            }
-        }
-        return (0, 0);
-    }
-}
-
-#[derive(Debug)]
-struct GardenError;
-
-impl FromStr for Garden {
-    type Err = GardenError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let width = s.lines().nth(0).unwrap().len();
-        let height = s.lines().count();
-        let grid = s
-            .lines()
-            .map(|s| s.chars().collect::<Vec<char>>())
-            .collect::<Vec<Vec<char>>>();
-        return Ok(Garden {
-            grid,
+        Self {
+            open,
+            stride,
             width,
             height,
-        });
+            start: start.expect("start tile"),
+        }
+    }
+
+    fn axis_lookup(size: usize, start: usize, max_steps: usize, tiling: Tiling) -> Vec<usize> {
+        let shift = size * max_steps.div_ceil(size) + start;
+        (0..=2 * max_steps)
+            .map(|offset| match tiling {
+                Tiling::Infinite => (offset + shift - max_steps) % size,
+                Tiling::Single => (offset + start)
+                    .checked_sub(max_steps)
+                    .filter(|&cell| cell < size)
+                    .unwrap_or(size),
+            })
+            .collect()
+    }
+
+    fn distance_histogram(&self, max_steps: usize, tiling: Tiling) -> Vec<usize> {
+        let side = 2 * max_steps + 1;
+        let columns = Self::axis_lookup(self.width, self.start.0, max_steps, tiling);
+        let rows = Self::axis_lookup(self.height, self.start.1, max_steps, tiling);
+
+        let mut visited = vec![false; side * side];
+        let mut histogram = vec![0; max_steps + 1];
+        let mut frontier = vec![(max_steps, max_steps)];
+        let mut next = Vec::new();
+        visited[max_steps * side + max_steps] = true;
+        histogram[0] = 1;
+
+        for count in histogram.iter_mut().skip(1) {
+            for &(x, y) in &frontier {
+                for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                    let slot = ny * side + nx;
+                    if !visited[slot] && self.open[rows[ny] * self.stride + columns[nx]] {
+                        visited[slot] = true;
+                        next.push((nx, ny));
+                    }
+                }
+            }
+            *count = next.len();
+            std::mem::swap(&mut frontier, &mut next);
+            next.clear();
+        }
+        histogram
+    }
+
+    fn reachable(&self, steps: usize) -> usize {
+        Self::report(&self.distance_histogram(steps, Tiling::Single), steps)
+    }
+
+    fn reachable_infinite(&self, steps: usize) -> usize {
+        if steps <= Self::DIRECT_LIMIT {
+            return Self::report(&self.distance_histogram(steps, Tiling::Infinite), steps);
+        }
+
+        let x_max = steps / self.width;
+        let rem = steps % self.width;
+
+        let step_counts = [rem, self.width * 2 + rem, self.width * 4 + rem];
+        let histogram = self.distance_histogram(step_counts[2], Tiling::Infinite);
+        let y = step_counts.map(|steps| Self::report(&histogram, steps));
+
+        let c = y[0];
+        let a = (y[2] - 2 * y[1] + c) / 8;
+        let b = (y[1] - 4 * a - c) / 2;
+
+        a * x_max * x_max + b * x_max + c
+    }
+
+    fn report(histogram: &[usize], steps: usize) -> usize {
+        let mut even_count = 0;
+        let mut odd_count = 0;
+        for (distance, &count) in histogram[..=steps].iter().enumerate() {
+            if distance % 2 == 0 {
+                even_count += count;
+            } else {
+                odd_count += count;
+            }
+        }
+        if steps % 2 == 1 {
+            odd_count
+        } else {
+            even_count
+        }
     }
 }
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt", 6);
-    assert_eq!(ans, 16);
+fn part1(input: &str, steps: usize) -> usize {
+    Garden::parse(input).reachable(steps)
 }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt", 64);
-    assert_eq!(ans, 3788);
+fn part2(input: &str, steps: usize) -> usize {
+    Garden::parse(input).reachable_infinite(steps)
 }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2_1("input/test1.txt", 500);
-    assert_eq!(ans, 167004);
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1, 6));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2, 64));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1, 500));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2, 26501365));
 }
 
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 631357596621921);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1, 6), 16);
+    }
+
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2, 64), 3788);
+    }
+
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1, 500), 167004);
+    }
+
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2, 26501365), 631357596621921);
+    }
 }

@@ -1,4 +1,6 @@
-use std::{self, fmt::Display, fs};
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
+const TEST_INPUT_3: &str = include_str!("../input/test3.txt");
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Cell {
@@ -10,27 +12,9 @@ enum Cell {
     Robot,
 }
 
-impl Display for Cell {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                Cell::Empty => ".",
-                Cell::Wall => "#",
-                Cell::Box => "O",
-                Cell::BoxLeft => "[",
-                Cell::BoxRight => "]",
-                Cell::Robot => "@",
-            }
-        )
-    }
-}
-
 struct Warehouse {
     grid: Vec<Vec<Cell>>,
     robot_pos: Position,
-    //wide_boxes: bool,
 }
 
 struct Position {
@@ -38,9 +22,8 @@ struct Position {
     y: usize,
 }
 
-#[allow(dead_code)]
 impl Warehouse {
-    fn new(input: &str, wide_boxes: bool) -> Self {
+    fn from_map(input: &str, wide_boxes: bool) -> Self {
         let mut grid = Vec::new();
         let mut robot_pos = Position { x: 0, y: 0 };
 
@@ -93,11 +76,7 @@ impl Warehouse {
             }
         }
 
-        Warehouse {
-            grid,
-            robot_pos,
-            //wide_boxes,
-        }
+        Self { grid, robot_pos }
     }
 
     fn try_move(&mut self, direction: char) {
@@ -112,14 +91,12 @@ impl Warehouse {
         let new_col = (self.robot_pos.x as i32 + dx) as usize;
         let new_row = (self.robot_pos.y as i32 + dy) as usize;
 
-        // Check if the new position is within bounds
         if new_row >= self.grid.len() || new_col >= self.grid[0].len() {
             return;
         }
 
         match self.grid[new_row][new_col] {
             Cell::Empty => {
-                // Move robot
                 self.grid[self.robot_pos.y][self.robot_pos.x] = Cell::Empty;
                 self.grid[new_row][new_col] = Cell::Robot;
                 self.robot_pos = Position {
@@ -135,7 +112,6 @@ impl Warehouse {
                     None => return,
                 }
 
-                // Move robot
                 self.grid[self.robot_pos.y][self.robot_pos.x] = Cell::Empty;
                 self.grid[new_row][new_col] = Cell::Robot;
                 self.robot_pos = Position {
@@ -157,7 +133,7 @@ impl Warehouse {
                     y: new_row,
                 };
             }
-            _ => {} // Wall or other - do nothing
+            _ => {}
         }
     }
 
@@ -191,12 +167,10 @@ impl Warehouse {
             return false;
         }
 
-        // Check if we're pushing horizontally
         if dx != 0 {
             let next_col = (col as i32 + (dx * 2)) as usize;
-            return self.can_push_wide_box(row, next_col, dx, dy);
+            self.can_push_wide_box(row, next_col, dx, dy)
         } else {
-            // For vertical movement, both parts must be able to move
             let partner_col = if curr_cell == Cell::BoxLeft {
                 col + 1
             } else {
@@ -204,8 +178,8 @@ impl Warehouse {
             };
 
             let next_row = (row as i32 + dy) as usize;
-            return self.can_push_wide_box(next_row, partner_col, dx, dy)
-                && self.can_push_wide_box(next_row, col, dx, dy);
+            self.can_push_wide_box(next_row, partner_col, dx, dy)
+                && self.can_push_wide_box(next_row, col, dx, dy)
         }
     }
 
@@ -216,13 +190,11 @@ impl Warehouse {
             return;
         }
 
-        // Check if we're pushing horizontally
         if dx != 0 {
             let next_col = (col as i32 + dx) as usize;
             self.push_wide_box(row, next_col, dx, dy);
             self.grid[row][next_col] = curr_cell;
         } else {
-            // For vertical movement, both parts must move
             let partner_col = if curr_cell == Cell::BoxLeft {
                 col + 1
             } else {
@@ -259,69 +231,50 @@ impl Warehouse {
         }
         sum
     }
-
-    // clear the screen and print the grid
-    fn draw(&self) {
-        println!("\x1b[2J\x1b[1;1H");
-
-        for row in &self.grid {
-            for cell in row {
-                print!("{}", cell);
-            }
-            println!();
-        }
-    }
 }
 
-fn parse_input(input: &str, wide_boxes: bool) -> (Warehouse, String) {
-    let mut parts = input.split("\n\n");
-    let warehouse = Warehouse::new(parts.next().unwrap(), wide_boxes);
-    let moves = parts
-        .next()
-        .unwrap()
-        .chars()
-        .filter(|c| "^v<>".contains(*c))
-        .collect();
+struct Puzzle {
+    warehouse: Warehouse,
+    moves: String,
+}
 
-    (warehouse, moves)
+impl Puzzle {
+    fn parse(input: &str, wide_boxes: bool) -> Self {
+        let mut parts = input.split("\n\n");
+        let warehouse = Warehouse::from_map(parts.next().unwrap(), wide_boxes);
+        let moves = parts
+            .next()
+            .unwrap()
+            .chars()
+            .filter(|c| "^v<>".contains(*c))
+            .collect();
+        Self { warehouse, moves }
+    }
+
+    fn gps_sum_after_moves(mut self) -> i32 {
+        for movement in self.moves.chars() {
+            self.warehouse.try_move(movement);
+        }
+        self.warehouse.calculate_gps_sum()
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    let (mut warehouse, moves) = parse_input(input, false);
-
-    for movement in moves.chars() {
-        warehouse.try_move(movement);
-    }
-
-    warehouse.calculate_gps_sum()
+    Puzzle::parse(input, false).gps_sum_after_moves()
 }
 
 fn part2(input: &str) -> i32 {
-    let (mut warehouse, moves) = parse_input(input, true);
-
-    for movement in moves.chars() {
-        warehouse.try_move(movement);
-        //warehouse.draw();
-    }
-
-    warehouse.calculate_gps_sum()
+    Puzzle::parse(input, true).gps_sum_after_moves()
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-    let input3 =
-        fs::read_to_string("input/test3.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+    println!("Part 1 test 3: {}", part1(TEST_INPUT_3));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-    println!("Part 1 test 3: {}", part1(&input3));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
-    println!("Part 2 test 3: {}", part2(&input3));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+    println!("Part 2 test 3: {}", part2(TEST_INPUT_3));
 }
 
 #[cfg(test)]
@@ -330,43 +283,31 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 10092);
+        assert_eq!(part1(TEST_INPUT_1), 10092);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 2028);
+        assert_eq!(part1(TEST_INPUT_2), 2028);
     }
 
     #[test]
     fn test3_part1() {
-        let test_input =
-            fs::read_to_string("input/test3.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 1429911);
+        assert_eq!(part1(TEST_INPUT_3), 1429911);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 9021);
+        assert_eq!(part2(TEST_INPUT_1), 9021);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 1751);
+        assert_eq!(part2(TEST_INPUT_2), 1751);
     }
 
     #[test]
     fn test3_part2() {
-        let test_input =
-            fs::read_to_string("input/test3.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 1453087);
+        assert_eq!(part2(TEST_INPUT_3), 1453087);
     }
 }

@@ -1,122 +1,98 @@
+use std::collections::HashMap;
+
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn part1(input: &str) -> i32 {
-    let grid: Vec<Vec<char>> = input.lines().map(|line| line.chars().collect()).collect();
+struct Manifold {
+    grid: Vec<Vec<char>>,
+    start_col: usize,
+}
 
-    if grid.is_empty() {
-        return 0;
+impl Manifold {
+    fn parse(input: &str) -> Self {
+        let grid: Vec<Vec<char>> = input.lines().map(|line| line.chars().collect()).collect();
+        let start_col = grid
+            .iter()
+            .filter_map(|line| line.iter().position(|&ch| ch == 'S'))
+            .next_back()
+            .unwrap_or(0);
+        Self { grid, start_col }
     }
 
-    // Find starting position (S)
-    let mut start_col = 0;
-    for line in grid.iter() {
-        for (col, &ch) in line.iter().enumerate() {
-            if ch == 'S' {
-                start_col = col;
-                break;
-            }
-        }
-    }
+    fn split_count(&self) -> i32 {
+        let mut active_beams = vec![self.start_col];
+        let mut split_count = 0;
 
-    // Track active beam positions (column indices)
-    let mut active_beams = vec![start_col];
-    let mut split_count = 0;
+        for row_data in self.grid.iter().skip(1) {
+            let mut new_beams = Vec::new();
 
-    // Process each row starting from row 1 (below S)
-    for row_data in grid.iter().skip(1) {
-        let mut new_beams = Vec::new();
-
-        for &col in &active_beams {
-            if col < row_data.len() {
-                match row_data[col] {
-                    '.' => {
-                        // Beam continues straight down
-                        new_beams.push(col);
-                    }
-                    '^' => {
-                        // Beam splits: create two new beams at left and right
-                        split_count += 1;
-                        if col > 0 {
-                            new_beams.push(col - 1);
+            for &col in &active_beams {
+                if col < row_data.len() {
+                    match row_data[col] {
+                        '.' => {
+                            new_beams.push(col);
                         }
-                        if col < row_data.len() - 1 {
-                            new_beams.push(col + 1);
+                        '^' => {
+                            split_count += 1;
+                            if col > 0 {
+                                new_beams.push(col - 1);
+                            }
+                            if col < row_data.len() - 1 {
+                                new_beams.push(col + 1);
+                            }
                         }
-                    }
-                    _ => {
-                        // Unknown character, beam stops
+                        _ => {}
                     }
                 }
             }
+
+            new_beams.sort();
+            new_beams.dedup();
+            active_beams = new_beams;
         }
 
-        // Remove duplicates (beams that merge at the same position)
-        new_beams.sort();
-        new_beams.dedup();
-        active_beams = new_beams;
+        split_count
     }
 
-    split_count
+    fn timeline_count(&self) -> i64 {
+        let mut timeline_counts: HashMap<usize, i64> = HashMap::new();
+        timeline_counts.insert(self.start_col, 1);
+
+        for row_data in self.grid.iter().skip(1) {
+            let mut new_counts: HashMap<usize, i64> = HashMap::new();
+
+            for (&col, &count) in &timeline_counts {
+                if col < row_data.len() {
+                    match row_data[col] {
+                        '.' => {
+                            *new_counts.entry(col).or_insert(0) += count;
+                        }
+                        '^' => {
+                            if col > 0 {
+                                *new_counts.entry(col - 1).or_insert(0) += count;
+                            }
+                            if col < row_data.len() - 1 {
+                                *new_counts.entry(col + 1).or_insert(0) += count;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+
+            timeline_counts = new_counts;
+        }
+
+        timeline_counts.values().sum::<i64>()
+    }
+}
+
+fn part1(input: &str) -> i32 {
+    Manifold::parse(input).split_count()
 }
 
 fn part2(input: &str) -> i64 {
-    let grid: Vec<Vec<char>> = input.lines().map(|line| line.chars().collect()).collect();
-
-    if grid.is_empty() {
-        return 0;
-    }
-
-    // Find starting position (S)
-    let mut start_col = 0;
-    for line in grid.iter() {
-        for (col, &ch) in line.iter().enumerate() {
-            if ch == 'S' {
-                start_col = col;
-                break;
-            }
-        }
-    }
-
-    // Track the number of timelines at each position (column)
-    // Key: column index, Value: number of timelines at that position
-    let mut timeline_counts: std::collections::HashMap<usize, i64> =
-        std::collections::HashMap::new();
-    timeline_counts.insert(start_col, 1);
-
-    // Process each row starting from row 1 (below S)
-    for row_data in grid.iter().skip(1) {
-        let mut new_counts: std::collections::HashMap<usize, i64> =
-            std::collections::HashMap::new();
-
-        for (&col, &count) in &timeline_counts {
-            if col < row_data.len() {
-                match row_data[col] {
-                    '.' => {
-                        // All timelines continue straight down
-                        *new_counts.entry(col).or_insert(0) += count;
-                    }
-                    '^' => {
-                        // Each timeline splits into two: left and right
-                        if col > 0 {
-                            *new_counts.entry(col - 1).or_insert(0) += count;
-                        }
-                        if col < row_data.len() - 1 {
-                            *new_counts.entry(col + 1).or_insert(0) += count;
-                        }
-                    }
-                    _ => {
-                        // Unknown character, timelines end
-                    }
-                }
-            }
-        }
-
-        timeline_counts = new_counts;
-    }
-
-    // Sum all timelines across all final positions
-    timeline_counts.values().sum::<i64>()
+    Manifold::parse(input).timeline_count()
 }
 
 fn main() {

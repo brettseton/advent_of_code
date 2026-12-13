@@ -1,332 +1,142 @@
-use std::{cmp::Ordering, collections::BinaryHeap, fs, str::FromStr};
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
+#[derive(Clone, Copy)]
+enum Axis {
+    Horizontal,
+    Vertical,
 }
 
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let heat_map = Grid::new(&input);
-    return heat_map.get_path(
-        vec![
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::East,
-                current_cost: 0,
-                num_step: 0,
-            },
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::South,
-                current_cost: 0,
-                num_step: 0,
-            },
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::North,
-                current_cost: 0,
-                num_step: 0,
-            },
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::West,
-                current_cost: 0,
-                num_step: 0,
-            },
-        ],
-        0,
-        3,
-    );
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let heat_map = Grid::new(&input);
-    return heat_map.get_path(
-        vec![
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::East,
-                current_cost: 0,
-                num_step: 0,
-            },
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::South,
-                current_cost: 0,
-                num_step: 0,
-            },
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::North,
-                current_cost: 0,
-                num_step: 0,
-            },
-            State {
-                x: 0,
-                y: 0,
-                traveling: Direction::West,
-                current_cost: 0,
-                num_step: 0,
-            },
-        ],
-        4,
-        10,
-    );
-}
-
-#[derive(PartialEq, Eq, Clone)]
-enum Direction {
-    North,
-    East,
-    South,
-    West,
-}
-
-impl Direction {
-    pub fn to_usize(&self) -> usize {
+impl Axis {
+    fn turn(self) -> Axis {
         match self {
-            Self::North => 0,
-            Self::East => 1,
-            Self::South => 2,
-            Self::West => 3,
-        }
-    }
-
-    pub fn get_delta(&self) -> (isize, isize) {
-        match self {
-            Self::North => (0, -1),
-            Self::East => (1, 0),
-            Self::South => (0, 1),
-            Self::West => (-1, 0),
+            Axis::Horizontal => Axis::Vertical,
+            Axis::Vertical => Axis::Horizontal,
         }
     }
 }
 
-impl Ord for Direction {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.to_usize().cmp(&other.to_usize())
-    }
-}
-
-impl PartialOrd for Direction {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-#[derive(Clone, Eq, PartialEq)]
-struct State {
-    x: usize,
-    y: usize,
-    traveling: Direction,
-    current_cost: usize,
-    num_step: usize,
-}
-
-impl Ord for State {
-    fn cmp(&self, other: &Self) -> Ordering {
-        // Notice that the we flip the ordering on costs.
-        // In case of a tie we compare positions - this step is necessary
-        // to make implementations of `PartialEq` and `Ord` consistent.
-        other
-            .current_cost
-            .cmp(&self.current_cost)
-            .then_with(|| other.x.cmp(&self.x))
-            .then_with(|| other.y.cmp(&self.y))
-    }
-}
-
-impl PartialOrd for State {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-struct Grid {
-    grid: Vec<Vec<usize>>,
+struct HeatMap {
+    loss: Vec<usize>,
     width: usize,
     height: usize,
 }
 
-impl Grid {
-    pub fn new(str: &str) -> Grid {
-        return Grid::from_str(str).expect("");
+impl HeatMap {
+    const BUCKETS: usize = 128;
+
+    fn parse(input: &str) -> HeatMap {
+        let width = input.lines().next().map_or(0, str::len);
+        let loss: Vec<usize> = input
+            .lines()
+            .flat_map(str::bytes)
+            .map(|digit| usize::from(digit - b'0'))
+            .collect();
+        let height = loss.len() / width;
+        HeatMap {
+            loss,
+            width,
+            height,
+        }
     }
 
-    fn get_path(&self, start_states: Vec<State>, min_steps: usize, max_steps: usize) -> usize {
-        let mut heap = BinaryHeap::new();
-        for start_state in start_states.iter() {
-            heap.push(State {
-                x: start_state.x,
-                y: start_state.y,
-                traveling: start_state.traveling.clone(),
-                current_cost: 0,
-                num_step: 0,
-            });
+    fn step(&self, cell: usize, axis: Axis, forward: bool) -> Option<usize> {
+        let (x, y) = (cell % self.width, cell / self.width);
+        match (axis, forward) {
+            (Axis::Horizontal, true) => (x + 1 < self.width).then(|| cell + 1),
+            (Axis::Horizontal, false) => (x > 0).then(|| cell - 1),
+            (Axis::Vertical, true) => (y + 1 < self.height).then(|| cell + self.width),
+            (Axis::Vertical, false) => (y > 0).then(|| cell - self.width),
+        }
+    }
+
+    fn slot(cell: usize, axis: Axis) -> usize {
+        cell * 2 + axis as usize
+    }
+
+    fn least_heat_loss(&self, min_run: usize, max_run: usize) -> usize {
+        assert!(
+            max_run * 9 < HeatMap::BUCKETS,
+            "a run can outrun the bucket ring"
+        );
+        let target = self.loss.len() - 1;
+        let mut best = vec![usize::MAX; self.loss.len() * 2];
+        let mut buckets = vec![Vec::new(); HeatMap::BUCKETS];
+        for axis in [Axis::Horizontal, Axis::Vertical] {
+            best[HeatMap::slot(0, axis)] = 0;
+            buckets[0].push((0, axis));
         }
 
-        let mut visited_map: Vec<Vec<Vec<Vec<usize>>>> =
-            vec![vec![vec![vec![usize::MAX; max_steps + 1]; 4]; self.width]; self.height];
-
-        while let Some(state) = heap.pop() {
-            if state.x == self.width - 1 && state.y == self.height - 1 {
-                return state.current_cost;
-            }
-            if state.current_cost
-                > visited_map[state.y][state.x][state.traveling.to_usize()][state.num_step]
-            {
-                continue;
-            }
-
-            let states = self.get_connected_states(&state, min_steps, max_steps);
-
-            for new_state in states.into_iter().flatten() {
-                if new_state.current_cost
-                    < visited_map[new_state.y][new_state.x][new_state.traveling.to_usize()]
-                        [new_state.num_step]
-                {
-                    visited_map[new_state.y][new_state.x][new_state.traveling.to_usize()]
-                        [new_state.num_step] = new_state.current_cost;
-                    heap.push(new_state);
+        for heat in 0.. {
+            let bucket = std::mem::take(&mut buckets[heat % HeatMap::BUCKETS]);
+            for (cell, axis) in bucket {
+                if cell == target {
+                    return heat;
+                }
+                if heat > best[HeatMap::slot(cell, axis)] {
+                    continue;
+                }
+                let axis = axis.turn();
+                for forward in [true, false] {
+                    let mut heat = heat;
+                    let mut current = cell;
+                    for run in 1..=max_run {
+                        let Some(next) = self.step(current, axis, forward) else {
+                            break;
+                        };
+                        heat += self.loss[next];
+                        current = next;
+                        let slot = HeatMap::slot(next, axis);
+                        if run >= min_run && heat < best[slot] {
+                            best[slot] = heat;
+                            buckets[heat % HeatMap::BUCKETS].push((next, axis));
+                        }
+                    }
                 }
             }
         }
 
-        return 0;
-    }
-
-    pub fn get_connected_states(
-        &self,
-        state: &State,
-        min_steps: usize,
-        max_steps: usize,
-    ) -> Vec<Option<State>> {
-        return match state.traveling {
-            Direction::North => vec![
-                self.get_state(state, Direction::North, min_steps, max_steps),
-                self.get_state(state, Direction::West, min_steps, max_steps),
-                self.get_state(state, Direction::East, min_steps, max_steps),
-            ],
-            Direction::South => vec![
-                self.get_state(state, Direction::South, min_steps, max_steps),
-                self.get_state(state, Direction::West, min_steps, max_steps),
-                self.get_state(state, Direction::East, min_steps, max_steps),
-            ],
-            Direction::East => vec![
-                self.get_state(state, Direction::East, min_steps, max_steps),
-                self.get_state(state, Direction::North, min_steps, max_steps),
-                self.get_state(state, Direction::South, min_steps, max_steps),
-            ],
-            Direction::West => vec![
-                self.get_state(state, Direction::West, min_steps, max_steps),
-                self.get_state(state, Direction::North, min_steps, max_steps),
-                self.get_state(state, Direction::South, min_steps, max_steps),
-            ],
-        };
-    }
-
-    pub fn get_state(
-        &self,
-        b: &State,
-        traveling: Direction,
-        min_steps: usize,
-        max_steps: usize,
-    ) -> Option<State> {
-        let (dx, dy) = traveling.get_delta();
-        let new_x = b.x.checked_add_signed(dx);
-        let new_y = b.y.checked_add_signed(dy);
-
-        // Still in bounds
-        if !(new_x.is_some_and(|x| x < self.width) && new_y.is_some_and(|y| y < self.height)) {
-            return None;
-        }
-
-        // Transition conditions are met
-        if (traveling == b.traveling && b.num_step == max_steps)
-            || (traveling != b.traveling && b.num_step < min_steps)
-        {
-            return None;
-        }
-
-        let mut num_step = 1;
-
-        if b.traveling == traveling {
-            num_step += b.num_step;
-        }
-
-        return Some(State {
-            x: new_x.unwrap(),
-            y: new_y.unwrap(),
-            traveling,
-            current_cost: b.current_cost + self.grid[new_y.unwrap()][new_x.unwrap()],
-            num_step,
-        });
+        unreachable!();
     }
 }
 
-#[derive(Debug)]
-struct GridError;
+fn part1(input: &str) -> usize {
+    HeatMap::parse(input).least_heat_loss(1, 3)
+}
 
-impl FromStr for Grid {
-    type Err = GridError;
+fn part2(input: &str) -> usize {
+    HeatMap::parse(input).least_heat_loss(4, 10)
+}
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let width = s.lines().nth(0).unwrap().len();
-        let height = s.lines().count();
-        let grid = s
-            .lines()
-            .map(|s| {
-                s.chars()
-                    .map(|c| c.to_digit(10).unwrap() as usize)
-                    .collect::<Vec<usize>>()
-            })
-            .collect::<Vec<Vec<usize>>>();
-        return Ok(Grid {
-            grid,
-            width,
-            height,
-        });
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 102);
     }
-}
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 102);
-}
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 1260);
+    }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 1260);
-}
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 94);
+    }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 94);
-}
-
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 1416);
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 1416);
+    }
 }

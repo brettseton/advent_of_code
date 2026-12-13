@@ -1,89 +1,110 @@
-use std::collections::HashMap;
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-fn part1(input: &str) -> i32 {
-    let mut lines = input.lines();
-    let patterns: Vec<&str> = lines.next().unwrap().split(", ").collect(); // Available towel patterns
-    let designs: Vec<&str> = lines.skip(1).collect(); // Desired designs
+const COLORS: usize = 5;
+const NO_NODE: u32 = 0;
 
-    designs
-        .iter()
-        .filter(|&&design| {
-            let mut memo = HashMap::new();
-            can_form_design(design, &patterns, &mut memo)
-        })
-        .count() as i32
+struct Towels<'a> {
+    children: Vec<[u32; COLORS]>,
+    terminal: Vec<bool>,
+    designs: Vec<&'a str>,
 }
 
-fn can_form_design(design: &str, patterns: &[&str], memo: &mut HashMap<String, bool>) -> bool {
-    if design.is_empty() {
-        return true;
-    }
-
-    if let Some(&result) = memo.get(design) {
-        return result;
-    }
-
-    for pattern in patterns {
-        if let Some(remaining_design) = design.strip_prefix(pattern)
-            && can_form_design(remaining_design, patterns, memo)
-        {
-            memo.insert(design.to_string(), true);
-            return true;
+impl<'a> Towels<'a> {
+    fn color(byte: u8) -> usize {
+        match byte {
+            b'w' => 0,
+            b'u' => 1,
+            b'b' => 2,
+            b'r' => 3,
+            b'g' => 4,
+            _ => panic!("unknown color"),
         }
     }
 
-    memo.insert(design.to_string(), false);
-    false
+    fn parse(input: &'a str) -> Self {
+        let mut lines = input.lines();
+        let mut towels = Towels {
+            children: vec![[NO_NODE; COLORS]],
+            terminal: vec![false],
+            designs: Vec::new(),
+        };
+        for pattern in lines.next().unwrap().split(", ") {
+            towels.insert(pattern.as_bytes());
+        }
+        towels.designs = lines.skip(1).collect();
+        towels
+    }
+
+    fn insert(&mut self, pattern: &[u8]) {
+        let mut node = 0;
+        for &byte in pattern {
+            let color = Self::color(byte);
+            if self.children[node][color] == NO_NODE {
+                self.children.push([NO_NODE; COLORS]);
+                self.terminal.push(false);
+                self.children[node][color] = (self.children.len() - 1) as u32;
+            }
+            node = self.children[node][color] as usize;
+        }
+        self.terminal[node] = true;
+    }
+
+    fn count_ways(&self, design: &str, ways: &mut Vec<u64>) -> u64 {
+        let design = design.as_bytes();
+        ways.clear();
+        ways.resize(design.len() + 1, 0);
+        ways[0] = 1;
+        for start in 0..design.len() {
+            let here = ways[start];
+            if here == 0 {
+                continue;
+            }
+            let mut node = 0;
+            for (offset, &byte) in design[start..].iter().enumerate() {
+                node = self.children[node][Self::color(byte)] as usize;
+                if node == NO_NODE as usize {
+                    break;
+                }
+                if self.terminal[node] {
+                    ways[start + offset + 1] += here;
+                }
+            }
+        }
+        ways[design.len()]
+    }
+
+    fn possible_designs(&self) -> i32 {
+        let mut ways = Vec::new();
+        self.designs
+            .iter()
+            .filter(|design| self.count_ways(design, &mut ways) > 0)
+            .count() as i32
+    }
+
+    fn total_ways(&self) -> u64 {
+        let mut ways = Vec::new();
+        self.designs
+            .iter()
+            .map(|design| self.count_ways(design, &mut ways))
+            .sum()
+    }
+}
+
+fn part1(input: &str) -> i32 {
+    Towels::parse(input).possible_designs()
 }
 
 fn part2(input: &str) -> u64 {
-    let mut lines = input.lines();
-    let patterns: Vec<&str> = lines.next().unwrap().split(", ").collect(); // Available towel patterns
-    let designs: Vec<&str> = lines.skip(1).collect(); // Desired designs
-
-    designs
-        .iter()
-        .map(|&design| {
-            let mut memo = HashMap::new();
-            count_ways(design, &patterns, &mut memo)
-        })
-        .sum()
-}
-
-fn count_ways(design: &str, patterns: &[&str], memo: &mut HashMap<String, u64>) -> u64 {
-    if design.is_empty() {
-        return 1; // An empty design can be formed in one way (by using no patterns)
-    }
-
-    if let Some(&result) = memo.get(design) {
-        return result;
-    }
-
-    let total_ways = patterns
-        .iter()
-        .filter_map(|&pattern| {
-            design
-                .strip_prefix(pattern)
-                .map(|remaining_design| count_ways(remaining_design, patterns, memo))
-        })
-        .sum();
-
-    memo.insert(design.to_string(), total_ways);
-    total_ways
+    Towels::parse(input).total_ways()
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -92,29 +113,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 6);
+        assert_eq!(part1(TEST_INPUT_1), 6);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 306);
+        assert_eq!(part1(TEST_INPUT_2), 306);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 16);
+        assert_eq!(part2(TEST_INPUT_1), 16);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 604622004681855);
+        assert_eq!(part2(TEST_INPUT_2), 604622004681855);
     }
 }

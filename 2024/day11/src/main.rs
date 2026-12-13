@@ -1,106 +1,114 @@
 use std::collections::HashMap;
-use std::fs;
 
-fn parse_input(input: &str) -> Vec<i64> {
-    input
-        .lines()
-        .next()
-        .unwrap_or("")
-        .split_whitespace()
-        .map(|s| s.parse::<i64>().unwrap())
-        .collect()
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
+
+struct Stones(Vec<u64>);
+
+struct StoneGraph {
+    ids: HashMap<u64, usize>,
+    successors: Vec<(usize, Option<usize>)>,
+    counts: Vec<u64>,
 }
 
-// If the stone is engraved with the number 0, it is replaced by a stone engraved with the number 1.
-// If the stone is engraved with a number that has an even number of digits, it is replaced by two stones. The left half of the digits are engraved on the new left stone, and the right half of the digits are engraved on the new right stone. (The new numbers don't keep extra leading zeroes: 1000 would become stones 10 and 0.)
-// If none of the other rules apply, the stone is replaced by a new stone; the old stone's number multiplied by 2024 is engraved on the new stone.
-fn transform_single_stone(stone: i64) -> Vec<i64> {
-    if stone == 0 {
-        // Rule 1: 0 becomes 1
-        vec![1]
-    } else if stone.to_string().len().is_multiple_of(2) {
-        // Rule 2: Even number of digits splits into two stones
-        let num_digits = (stone as f64).log10().floor() as i32 + 1;
-        let divisor = 10_i64.pow((num_digits / 2) as u32);
-        let right_num = stone % divisor;
-        let left_num = stone / divisor;
-        vec![left_num, right_num]
-    } else {
-        // Rule 3: Multiply by 2024
-        vec![stone * 2024]
+impl Stones {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .lines()
+                .next()
+                .unwrap_or("")
+                .split_whitespace()
+                .map(|s| s.parse::<u64>().unwrap())
+                .collect(),
+        )
+    }
+
+    fn total_after(&self, blinks: usize) -> u64 {
+        StoneGraph::total_after(&self.0, blinks)
     }
 }
 
-fn transform_stones(stones: Vec<i64>) -> Vec<i64> {
-    stones
-        .into_iter()
-        .flat_map(transform_single_stone)
-        .collect()
+impl StoneGraph {
+    fn intern(ids: &mut HashMap<u64, usize>, values: &mut Vec<u64>, value: u64) -> usize {
+        *ids.entry(value).or_insert_with(|| {
+            values.push(value);
+            values.len() - 1
+        })
+    }
+
+    fn blink(stone: u64) -> (u64, Option<u64>) {
+        if stone == 0 {
+            return (1, None);
+        }
+        let digits = stone.ilog10() + 1;
+        if digits.is_multiple_of(2) {
+            let divisor = 10_u64.pow(digits / 2);
+            (stone / divisor, Some(stone % divisor))
+        } else {
+            (stone * 2024, None)
+        }
+    }
+
+    fn new(roots: &[u64]) -> Self {
+        let mut ids = HashMap::new();
+        let mut values = Vec::new();
+        for &root in roots {
+            Self::intern(&mut ids, &mut values, root);
+        }
+        let mut successors = Vec::new();
+        while successors.len() < values.len() {
+            let (first, second) = Self::blink(values[successors.len()]);
+            let first = Self::intern(&mut ids, &mut values, first);
+            let second = second.map(|v| Self::intern(&mut ids, &mut values, v));
+            successors.push((first, second));
+        }
+        let mut counts = vec![0; values.len()];
+        for root in roots {
+            counts[ids[root]] += 1;
+        }
+        Self {
+            ids,
+            successors,
+            counts,
+        }
+    }
+
+    fn step(&mut self) {
+        let mut next = vec![0; self.counts.len()];
+        for (&(first, second), &count) in self.successors.iter().zip(&self.counts) {
+            next[first] += count;
+            if let Some(second) = second {
+                next[second] += count;
+            }
+        }
+        self.counts = next;
+    }
+
+    fn total_after(roots: &[u64], blinks: usize) -> u64 {
+        let mut graph = Self::new(roots);
+        assert_eq!(graph.ids.len(), graph.successors.len());
+        for _ in 0..blinks {
+            graph.step();
+        }
+        graph.counts.iter().sum()
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    let mut stones = parse_input(input);
-
-    // Blink 25 times
-    for _ in 0..25 {
-        stones = transform_stones(stones);
-    }
-
-    stones.len() as i32
-}
-
-fn count_stones(
-    stone: i64,
-    depth: usize,
-    max: usize,
-    memo: &mut HashMap<(i64, usize), i64>,
-) -> i64 {
-    if depth == max {
-        return 1;
-    }
-
-    let key = (stone, depth);
-    if let Some(&cached) = memo.get(&key) {
-        return cached;
-    }
-
-    let stones = if stone == 0 {
-        count_stones(1, depth + 1, max, memo)
-    } else if stone.to_string().len().is_multiple_of(2) {
-        let num_digits = (stone as f64).log10().floor() as u32 + 1;
-        let divisor = 10_i64.pow(num_digits / 2);
-        let right_num = stone % divisor;
-        let left_num = stone / divisor;
-        count_stones(left_num, depth + 1, max, memo) + count_stones(right_num, depth + 1, max, memo)
-    } else {
-        count_stones(stone * 2024, depth + 1, max, memo)
-    };
-
-    memo.insert(key, stones);
-    stones
+    Stones::parse(input).total_after(25) as i32
 }
 
 fn part2(input: &str) -> i64 {
-    let stones = parse_input(input);
-    let mut memo = HashMap::new();
-
-    stones
-        .iter()
-        .map(|&stone| count_stones(stone, 0, 75, &mut memo))
-        .sum()
+    Stones::parse(input).total_after(75) as i64
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -109,29 +117,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 55312);
+        assert_eq!(part1(TEST_INPUT_1), 55312);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 193269);
+        assert_eq!(part1(TEST_INPUT_2), 193269);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 65601038650482);
+        assert_eq!(part2(TEST_INPUT_1), 65601038650482);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 228449040027793);
+        assert_eq!(part2(TEST_INPUT_2), 228449040027793);
     }
 }

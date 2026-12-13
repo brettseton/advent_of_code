@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::str::FromStr;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -69,14 +68,10 @@ struct HeightMap {
     cols: usize,
 }
 
-impl FromStr for HeightMap {
-    type Err = &'static str;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let grid: Vec<Vec<char>> = s.lines().map(|line| line.chars().collect()).collect();
-        if grid.is_empty() || grid[0].is_empty() {
-            return Err("Empty grid");
-        }
+impl HeightMap {
+    fn parse(input: &str) -> Self {
+        let grid: Vec<Vec<char>> = input.lines().map(|line| line.chars().collect()).collect();
+        assert!(!grid.is_empty() && !grid[0].is_empty(), "Empty grid");
         let rows = grid.len();
         let cols = grid[0].len();
 
@@ -85,9 +80,7 @@ impl FromStr for HeightMap {
         let mut elevations = vec![vec![0u8; cols]; rows];
 
         for (y, row) in grid.iter().enumerate() {
-            if row.len() != cols {
-                return Err("Inconsistent row lengths");
-            }
+            assert_eq!(row.len(), cols, "Inconsistent row lengths");
             for (x, &ch) in row.iter().enumerate() {
                 match ch {
                     'S' => {
@@ -101,22 +94,20 @@ impl FromStr for HeightMap {
                     'a'..='z' => {
                         elevations[y][x] = (ch as u8) - b'a';
                     }
-                    _ => return Err("Invalid character in heightmap"),
+                    _ => panic!("Invalid character in heightmap"),
                 }
             }
         }
 
-        Ok(Self {
+        Self {
             elevations,
-            start: start.ok_or("Missing start (S)")?,
-            end: end.ok_or("Missing end (E)")?,
+            start: start.expect("Missing start (S)"),
+            end: end.expect("Missing end (E)"),
             rows,
             cols,
-        })
+        }
     }
-}
 
-impl HeightMap {
     fn neighbors(&self, pos: Pos) -> impl Iterator<Item = Pos> {
         let x = pos.x as i32;
         let y = pos.y as i32;
@@ -166,18 +157,24 @@ impl HeightMap {
 
         None
     }
+
+    fn shortest_from_start(&self) -> usize {
+        self.shortest_path(self.start, ReachTargetPos(self.end), ForwardMove)
+            .unwrap_or(0)
+    }
+
+    fn shortest_from_any_lowest(&self) -> usize {
+        self.shortest_path(self.end, ReachElevation(0), BackwardMove)
+            .unwrap_or(0)
+    }
 }
 
 fn part1(input: &str) -> usize {
-    let hm: HeightMap = input.parse().expect("Invalid heightmap");
-    hm.shortest_path(hm.start, ReachTargetPos(hm.end), ForwardMove)
-        .unwrap_or(0)
+    HeightMap::parse(input).shortest_from_start()
 }
 
 fn part2(input: &str) -> usize {
-    let hm: HeightMap = input.parse().expect("Invalid heightmap");
-    hm.shortest_path(hm.end, ReachElevation(0), BackwardMove)
-        .unwrap_or(0)
+    HeightMap::parse(input).shortest_from_any_lowest()
 }
 
 fn main() {

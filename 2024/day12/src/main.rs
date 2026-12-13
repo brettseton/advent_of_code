@@ -1,250 +1,146 @@
-use std::collections::HashSet;
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-type Grid = Vec<Vec<char>>;
-type Region = HashSet<Point>;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Point {
-    x: i32,
-    y: i32,
-}
-
-impl Point {
-    fn new(x: i32, y: i32) -> Self {
-        Self { x, y }
-    }
-
-    fn neighbor(&self, offset: Point) -> Self {
-        Self::new(self.x + offset.x, self.y + offset.y)
-    }
-
-    fn in_bounds(&self, rows: i32, cols: i32) -> bool {
-        self.y >= 0 && self.y < rows && self.x >= 0 && self.x < cols
-    }
-}
-
-fn parse_input(input: &str) -> Grid {
-    input.lines().map(|line| line.chars().collect()).collect()
-}
-
-fn get_neighbors(point: Point, grid: &Grid) -> Vec<Point> {
-    let rows = grid.len() as i32;
-    let cols = grid[0].len() as i32;
-
-    Direction::all_offsets()
-        .map(|offset| point.neighbor(offset))
-        .filter(|p| p.in_bounds(rows, cols))
-        .collect()
-}
-
-fn find_region(start: Point, grid: &Grid) -> Region {
-    let mut region = Region::new();
-    let mut stack = vec![start];
-    let target_char = grid[start.y as usize][start.x as usize];
-
-    while let Some(point) = stack.pop() {
-        if !region.insert(point) {
-            continue;
-        }
-
-        stack.extend(get_neighbors(point, grid).into_iter().filter(|&neighbor| {
-            grid[neighbor.y as usize][neighbor.x as usize] == target_char
-                && !region.contains(&neighbor)
-        }));
-    }
-
-    region
-}
-
-fn calculate_perimeter(region: &Region) -> i32 {
-    let mut perimeter = 0;
-
-    for &point in region.iter() {
-        for offset in Direction::all_offsets() {
-            let neighbor = point.neighbor(offset);
-
-            if !region.contains(&neighbor) {
-                perimeter += 1;
-            }
-        }
-    }
-
-    perimeter
-}
-
-fn count_sides(region: &Region) -> i32 {
-    let mut continuous_sides = 0;
-
-    // Check horizontal sides
-    for &point in region.iter() {
-        // Check if this point has no region point above it
-        let above = Point {
-            x: point.x,
-            y: point.y - 1,
-        };
-        if !region.contains(&above) {
-            // Check if this is the start of a new horizontal side
-            let left = Point {
-                x: point.x - 1,
-                y: point.y,
-            };
-            if !region.contains(&left) || !is_exposed_edge(left, Direction::Top, region) {
-                continuous_sides += 1;
-            }
-        }
-
-        // Check if this point has no region point below it
-        let below = Point {
-            x: point.x,
-            y: point.y + 1,
-        };
-        if !region.contains(&below) {
-            // Check if this is the start of a new horizontal side
-            let left = Point {
-                x: point.x - 1,
-                y: point.y,
-            };
-            if !region.contains(&left) || !is_exposed_edge(left, Direction::Bottom, region) {
-                continuous_sides += 1;
-            }
-        }
-    }
-
-    // Check vertical sides
-    for &point in region.iter() {
-        // Check if this point has no region point to the left
-        let left = Point {
-            x: point.x - 1,
-            y: point.y,
-        };
-        if !region.contains(&left) {
-            // Check if this is the start of a new vertical side
-            let above = Point {
-                x: point.x,
-                y: point.y - 1,
-            };
-            if !region.contains(&above) || !is_exposed_edge(above, Direction::Left, region) {
-                continuous_sides += 1;
-            }
-        }
-
-        // Check if this point has no region point to the right
-        let right = Point {
-            x: point.x + 1,
-            y: point.y,
-        };
-        if !region.contains(&right) {
-            // Check if this is the start of a new vertical side
-            let above = Point {
-                x: point.x,
-                y: point.y - 1,
-            };
-            if !region.contains(&above) || !is_exposed_edge(above, Direction::Right, region) {
-                continuous_sides += 1;
-            }
-        }
-    }
-
-    continuous_sides
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Direction {
-    Top,
-    Bottom,
+    Up,
+    Down,
     Left,
     Right,
 }
 
 impl Direction {
-    fn offset(&self) -> Point {
+    const ALL: [Direction; 4] = [
+        Direction::Up,
+        Direction::Down,
+        Direction::Left,
+        Direction::Right,
+    ];
+
+    fn step(self, stride: usize) -> isize {
+        let stride = stride as isize;
         match self {
-            Direction::Top => Point::new(0, -1),
-            Direction::Bottom => Point::new(0, 1),
-            Direction::Left => Point::new(-1, 0),
-            Direction::Right => Point::new(1, 0),
+            Direction::Up => -stride,
+            Direction::Down => stride,
+            Direction::Left => -1,
+            Direction::Right => 1,
         }
     }
 
-    fn neighbor(&self, point: Point) -> Point {
-        point.neighbor(self.offset())
-    }
-
-    fn all_offsets() -> impl Iterator<Item = Point> {
-        [
-            Direction::Top,
-            Direction::Bottom,
-            Direction::Left,
-            Direction::Right,
-        ]
-        .iter()
-        .map(|dir| dir.offset())
+    fn along_side(self, stride: usize) -> isize {
+        match self {
+            Direction::Up | Direction::Down => -1,
+            Direction::Left | Direction::Right => -(stride as isize),
+        }
     }
 }
 
-fn is_exposed_edge(point: Point, direction: Direction, region: &Region) -> bool {
-    if !region.contains(&point) {
-        return false;
-    }
-
-    !region.contains(&direction.neighbor(point))
+#[derive(Debug, Default, Clone, Copy)]
+struct RegionStats {
+    area: usize,
+    perimeter: usize,
+    sides: usize,
 }
 
-fn get_regions(grid: &Grid) -> Vec<Region> {
-    let mut visited = Region::new();
-    let mut regions = Vec::new();
+struct Garden {
+    plants: Vec<u8>,
+    stride: usize,
+}
 
-    for row in 0..grid.len() {
-        for col in 0..grid[0].len() {
-            let point = Point::new(col as i32, row as i32);
+impl Garden {
+    const BORDER: u8 = 0;
 
-            if !visited.contains(&point) {
-                let region = find_region(point, grid);
-                visited.extend(&region);
-                regions.push(region);
+    fn parse(input: &str) -> Self {
+        let rows: Vec<&[u8]> = input.lines().map(str::as_bytes).collect();
+        let width = rows[0].len();
+        assert!(rows.iter().all(|row| row.len() == width));
+        let stride = width + 2;
+        let mut plants = vec![Self::BORDER; stride * (rows.len() + 2)];
+        for (y, row) in rows.iter().enumerate() {
+            let start = (y + 1) * stride + 1;
+            plants[start..start + width].copy_from_slice(row);
+        }
+        Self { plants, stride }
+    }
+
+    fn at(&self, index: usize, offset: isize) -> u8 {
+        self.plants[index.wrapping_add_signed(offset)]
+    }
+
+    fn is_exposed(&self, index: usize, direction: Direction) -> bool {
+        self.at(index, direction.step(self.stride)) != self.plants[index]
+    }
+
+    fn is_side_start(&self, index: usize, direction: Direction) -> bool {
+        let previous = index.wrapping_add_signed(direction.along_side(self.stride));
+        self.plants[previous] != self.plants[index] || !self.is_exposed(previous, direction)
+    }
+
+    fn flood(&self, start: usize, label: u32, labels: &mut [u32], stack: &mut Vec<usize>) {
+        let plant = self.plants[start];
+        labels[start] = label;
+        stack.push(start);
+        while let Some(index) = stack.pop() {
+            for direction in Direction::ALL {
+                let next = index.wrapping_add_signed(direction.step(self.stride));
+                if self.plants[next] == plant && labels[next] == 0 {
+                    labels[next] = label;
+                    stack.push(next);
+                }
             }
         }
     }
 
-    regions
+    fn region_stats(&self) -> Vec<RegionStats> {
+        let mut labels = vec![0u32; self.plants.len()];
+        let mut stats = vec![RegionStats::default()];
+        let mut stack = Vec::new();
+        for index in 0..self.plants.len() {
+            if self.plants[index] == Self::BORDER {
+                continue;
+            }
+            if labels[index] == 0 {
+                let label = stats.len() as u32;
+                stats.push(RegionStats::default());
+                self.flood(index, label, &mut labels, &mut stack);
+            }
+            let region = &mut stats[labels[index] as usize];
+            region.area += 1;
+            for direction in Direction::ALL {
+                if self.is_exposed(index, direction) {
+                    region.perimeter += 1;
+                    if self.is_side_start(index, direction) {
+                        region.sides += 1;
+                    }
+                }
+            }
+        }
+        stats.split_off(1)
+    }
 }
 
-fn part1(input: &str) -> i32 {
-    let grid = parse_input(input);
-    get_regions(&grid)
+fn part1(input: &str) -> usize {
+    Garden::parse(input)
+        .region_stats()
         .iter()
-        .map(|region| {
-            let area = region.len() as i32;
-            let perimeter = calculate_perimeter(region);
-            area * perimeter
-        })
+        .map(|region| region.area * region.perimeter)
         .sum()
 }
 
-fn part2(input: &str) -> i32 {
-    let grid = parse_input(input);
-    get_regions(&grid)
+fn part2(input: &str) -> usize {
+    Garden::parse(input)
+        .region_stats()
         .iter()
-        .map(|region| {
-            let area = region.len() as i32;
-            let sides = count_sides(region);
-            area * sides
-        })
+        .map(|region| region.area * region.sides)
         .sum()
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -253,29 +149,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 1930);
+        assert_eq!(part1(TEST_INPUT_1), 1930);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 1573474);
+        assert_eq!(part1(TEST_INPUT_2), 1573474);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 1206);
+        assert_eq!(part2(TEST_INPUT_1), 1206);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 966476);
+        assert_eq!(part2(TEST_INPUT_2), 966476);
     }
 }

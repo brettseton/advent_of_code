@@ -1,7 +1,7 @@
-use std::collections::HashSet;
-use std::fs;
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Direction {
     Up,
     Right,
@@ -10,7 +10,14 @@ enum Direction {
 }
 
 impl Direction {
-    fn turn_right(&self) -> Direction {
+    const ALL: [Direction; 4] = [
+        Direction::Up,
+        Direction::Right,
+        Direction::Down,
+        Direction::Left,
+    ];
+
+    fn turn_right(self) -> Direction {
         match self {
             Direction::Up => Direction::Right,
             Direction::Right => Direction::Down,
@@ -19,210 +26,226 @@ impl Direction {
         }
     }
 
-    fn delta(&self) -> (i32, i32) {
-        match self {
-            Direction::Up => (0, -1),
-            Direction::Right => (1, 0),
-            Direction::Down => (0, 1),
-            Direction::Left => (-1, 0),
-        }
-    }
-
-    fn to_index(self) -> usize {
-        match self {
-            Direction::Up => 0,
-            Direction::Right => 1,
-            Direction::Down => 2,
-            Direction::Left => 3,
-        }
+    fn index(self) -> usize {
+        self as usize
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Position {
-    x: usize,
-    y: usize,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cell {
+    Open,
+    Wall,
+    Border,
 }
 
 #[derive(Debug)]
 struct Grid {
-    cells: Vec<Vec<char>>,
-    rows: usize,
-    cols: usize,
+    cells: Vec<Cell>,
+    width: usize,
+    start: usize,
+    next_wall: [Vec<u32>; 4],
 }
 
 impl Grid {
-    fn new(input: &str) -> (Self, Position, Direction) {
-        let cells: Vec<Vec<char>> = input.lines().map(|line| line.chars().collect()).collect();
-        let cols = cells[0].len();
-        let rows = cells.len();
+    fn parse(input: &str) -> Self {
+        let lines: Vec<&[u8]> = input.lines().map(str::as_bytes).collect();
+        let width = lines[0].len() + 2;
+        let height = lines.len() + 2;
+        let mut cells = vec![Cell::Border; width * height];
+        let mut start = None;
 
-        let mut start_pos = Position { x: 0, y: 0 };
-        let mut start_dir = Direction::Up;
-
-        for (i, row) in cells.iter().enumerate() {
-            for (j, &cell) in row.iter().enumerate() {
-                if cell == '^' {
-                    start_pos = Position { x: j, y: i };
-                    start_dir = Direction::Up;
+        for (y, line) in lines.iter().enumerate() {
+            for (x, &byte) in line.iter().enumerate() {
+                let index = (y + 1) * width + x + 1;
+                cells[index] = if byte == b'#' { Cell::Wall } else { Cell::Open };
+                if byte == b'^' {
+                    start = Some(index);
                 }
             }
         }
 
-        (Grid { cells, rows, cols }, start_pos, start_dir)
+        let mut grid = Grid {
+            cells,
+            width,
+            start: start.expect("input has a start"),
+            next_wall: [vec![], vec![], vec![], vec![]],
+        };
+        for direction in Direction::ALL {
+            grid.next_wall[direction.index()] = grid.build_next_wall(direction);
+        }
+        grid
     }
 
-    fn is_valid_pos(&self, pos: Position) -> bool {
-        pos.y < self.rows && pos.x < self.cols
+    fn step(&self, index: usize, direction: Direction) -> usize {
+        match direction {
+            Direction::Up => index - self.width,
+            Direction::Right => index + 1,
+            Direction::Down => index + self.width,
+            Direction::Left => index - 1,
+        }
     }
 
-    fn is_obstacle(&self, pos: Position) -> bool {
-        self.cells[pos.y][pos.x] == '#'
-    }
-
-    fn next_pos(&self, pos: Position, dir: Direction) -> Option<Position> {
-        let (dx, dy) = dir.delta();
-        let new_col = pos.x as i32 + dx;
-        let new_row = pos.y as i32 + dy;
-
-        if new_row >= 0 && new_col >= 0 {
-            let new_pos = Position {
-                x: new_col as usize,
-                y: new_row as usize,
+    fn build_next_wall(&self, direction: Direction) -> Vec<u32> {
+        let mut table = vec![0u32; self.cells.len()];
+        let height = self.cells.len() / self.width;
+        let mut visit = |index: usize, ahead: usize| {
+            table[index] = if self.cells[ahead] == Cell::Open {
+                table[ahead]
+            } else {
+                ahead as u32
             };
-            if self.is_valid_pos(new_pos) {
-                return Some(new_pos);
+        };
+        match direction {
+            Direction::Up => {
+                for y in 1..height - 1 {
+                    for x in 1..self.width - 1 {
+                        let index = y * self.width + x;
+                        visit(index, index - self.width);
+                    }
+                }
+            }
+            Direction::Down => {
+                for y in (1..height - 1).rev() {
+                    for x in 1..self.width - 1 {
+                        let index = y * self.width + x;
+                        visit(index, index + self.width);
+                    }
+                }
+            }
+            Direction::Left => {
+                for y in 1..height - 1 {
+                    for x in 1..self.width - 1 {
+                        let index = y * self.width + x;
+                        visit(index, index - 1);
+                    }
+                }
+            }
+            Direction::Right => {
+                for y in 1..height - 1 {
+                    for x in (1..self.width - 1).rev() {
+                        let index = y * self.width + x;
+                        visit(index, index + 1);
+                    }
+                }
             }
         }
-        None
-    }
-}
-
-fn simulate_guard_movement(
-    grid: &Grid,
-    start_pos: Position,
-    start_dir: Direction,
-) -> HashSet<Position> {
-    let mut visited = HashSet::new();
-    let mut current_pos = start_pos;
-    let mut current_dir = start_dir;
-
-    visited.insert(current_pos);
-
-    while let Some(next_pos) = grid.next_pos(current_pos, current_dir) {
-        if grid.is_obstacle(next_pos) {
-            current_dir = current_dir.turn_right();
-        } else {
-            current_pos = next_pos;
-            visited.insert(current_pos);
-        }
-
-        if visited.len() > grid.rows * grid.cols * 4 {
-            break;
-        }
+        table
     }
 
-    visited
-}
-
-fn check_loop(
-    grid: &Grid,
-    start_pos: Position,
-    start_dir: Direction,
-    obstacle_pos: Position,
-    visited_states: &mut [u8],
-) -> bool {
-    visited_states.fill(0);
-
-    let mut current_pos = start_pos;
-    let mut current_dir = start_dir;
-    let cols = grid.cols;
-    let rows = grid.rows;
-
-    loop {
-        let idx = current_pos.y * cols + current_pos.x;
-        let dir_mask = 1 << current_dir.to_index();
-
-        if visited_states[idx] & dir_mask != 0 {
-            return true;
-        }
-        visited_states[idx] |= dir_mask;
-
-        let (dx, dy) = current_dir.delta();
-        let nx = current_pos.x as i32 + dx;
-        let ny = current_pos.y as i32 + dy;
-
-        if nx < 0 || ny < 0 || nx >= cols as i32 || ny >= rows as i32 {
-            return false;
-        }
-
-        let next_pos = Position {
-            x: nx as usize,
-            y: ny as usize,
+    fn first_blocker(&self, from: usize, direction: Direction, extra_wall: Option<usize>) -> usize {
+        let wall = self.next_wall[direction.index()][from] as usize;
+        let Some(extra) = extra_wall else {
+            return wall;
         };
+        let (from_x, from_y) = (from % self.width, from / self.width);
+        let (extra_x, extra_y) = (extra % self.width, extra / self.width);
+        let (wall_x, wall_y) = (wall % self.width, wall / self.width);
+        let blocks = match direction {
+            Direction::Up => extra_x == from_x && extra_y < from_y && extra_y > wall_y,
+            Direction::Down => extra_x == from_x && extra_y > from_y && extra_y < wall_y,
+            Direction::Left => extra_y == from_y && extra_x < from_x && extra_x > wall_x,
+            Direction::Right => extra_y == from_y && extra_x > from_x && extra_x < wall_x,
+        };
+        if blocks { extra } else { wall }
+    }
 
-        if next_pos == obstacle_pos || grid.cells[next_pos.y][next_pos.x] == '#' {
-            current_dir = current_dir.turn_right();
-        } else {
-            current_pos = next_pos;
+    fn walk_path(&self) -> Vec<(usize, Direction)> {
+        let mut path = vec![];
+        let mut position = self.start;
+        let mut direction = Direction::Up;
+        loop {
+            let ahead = self.step(position, direction);
+            match self.cells[ahead] {
+                Cell::Border => return path,
+                Cell::Wall => direction = direction.turn_right(),
+                Cell::Open => {
+                    path.push((position, direction));
+                    position = ahead;
+                }
+            }
         }
+    }
+
+    fn loops_with_wall(
+        &self,
+        position: usize,
+        direction: Direction,
+        wall: usize,
+        seen: &mut [u32],
+        stamp: u32,
+    ) -> bool {
+        let mut position = position;
+        let mut direction = direction;
+        loop {
+            let blocker = self.first_blocker(position, direction, Some(wall));
+            if self.cells[blocker] == Cell::Border {
+                return false;
+            }
+            position = self.step_back(blocker, direction);
+            direction = direction.turn_right();
+            let slot = position * 4 + direction.index();
+            if seen[slot] == stamp {
+                return true;
+            }
+            seen[slot] = stamp;
+        }
+    }
+
+    fn step_back(&self, index: usize, direction: Direction) -> usize {
+        self.step(index, direction.turn_right().turn_right())
+    }
+
+    fn count_visited(&self) -> i32 {
+        let mut visited = vec![false; self.cells.len()];
+        visited[self.start] = true;
+        let mut count = 1;
+        for (position, direction) in self.walk_path() {
+            let ahead = self.step(position, direction);
+            if !visited[ahead] {
+                visited[ahead] = true;
+                count += 1;
+            }
+        }
+        count
+    }
+
+    fn count_loop_positions(&self) -> i32 {
+        let mut tried = vec![false; self.cells.len()];
+        tried[self.start] = true;
+        let mut seen = vec![0u32; self.cells.len() * 4];
+        let mut stamp = 0;
+        let mut loop_positions = 0;
+
+        for (position, direction) in self.walk_path() {
+            let wall = self.step(position, direction);
+            if tried[wall] {
+                continue;
+            }
+            tried[wall] = true;
+            stamp += 1;
+            if self.loops_with_wall(position, direction.turn_right(), wall, &mut seen, stamp) {
+                loop_positions += 1;
+            }
+        }
+
+        loop_positions
     }
 }
 
 fn part1(input: &str) -> i32 {
-    let (grid, start_pos, start_dir) = Grid::new(input);
-    let visited = simulate_guard_movement(&grid, start_pos, start_dir);
-    visited.len() as i32
+    Grid::parse(input).count_visited()
 }
 
 fn part2(input: &str) -> i32 {
-    let (grid, start_pos, start_dir) = Grid::new(input);
-    let mut loop_positions = 0;
-
-    let mut visited_buffer = vec![0u8; grid.rows * grid.cols];
-
-    let mut visited_main = vec![false; grid.rows * grid.cols];
-    visited_main[start_pos.y * grid.cols + start_pos.x] = true;
-
-    let mut current_pos = start_pos;
-    let mut current_dir = start_dir;
-
-    while let Some(next_pos) = grid.next_pos(current_pos, current_dir) {
-        if grid.is_obstacle(next_pos) {
-            current_dir = current_dir.turn_right();
-        } else {
-            let idx = next_pos.y * grid.cols + next_pos.x;
-            if !visited_main[idx]
-                && check_loop(
-                    &grid,
-                    current_pos,
-                    current_dir.turn_right(),
-                    next_pos,
-                    &mut visited_buffer,
-                )
-            {
-                loop_positions += 1;
-            }
-
-            visited_main[idx] = true;
-            current_pos = next_pos;
-        }
-    }
-
-    loop_positions
+    Grid::parse(input).count_loop_positions()
 }
 
 fn main() {
-    let input1 =
-        fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-    let input2 =
-        fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    println!("Part 1 test 1: {}", part1(&input1));
-    println!("Part 1 test 2: {}", part1(&input2));
-
-    println!("Part 2 test 1: {}", part2(&input1));
-    println!("Part 2 test 2: {}", part2(&input2));
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }
 
 #[cfg(test)]
@@ -231,29 +254,21 @@ mod tests {
 
     #[test]
     fn test1_part1() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 41);
+        assert_eq!(part1(TEST_INPUT_1), 41);
     }
 
     #[test]
     fn test2_part1() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part1(&test_input), 5131);
+        assert_eq!(part1(TEST_INPUT_2), 5131);
     }
 
     #[test]
     fn test1_part2() {
-        let test_input =
-            fs::read_to_string("input/test1.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 6);
+        assert_eq!(part2(TEST_INPUT_1), 6);
     }
 
     #[test]
     fn test2_part2() {
-        let test_input =
-            fs::read_to_string("input/test2.txt").expect("Should have been able to read the file");
-        assert_eq!(part2(&test_input), 1784);
+        assert_eq!(part2(TEST_INPUT_2), 1784);
     }
 }

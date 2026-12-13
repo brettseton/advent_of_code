@@ -8,7 +8,7 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(input: &str) -> Self {
+    fn parse(input: &str) -> Self {
         let trees: Vec<Vec<u8>> = input
             .lines()
             .map(|line| {
@@ -104,13 +104,11 @@ impl Grid {
 }
 
 fn part1(input: &str) -> i32 {
-    let grid = Grid::new(input);
-    grid.count_visible_trees()
+    Grid::parse(input).count_visible_trees()
 }
 
 fn part2(input: &str) -> i32 {
-    let grid = Grid::new(input);
-    grid.get_max_scenic_score()
+    Grid::parse(input).get_max_scenic_score()
 }
 
 fn main() {

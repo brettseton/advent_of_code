@@ -2,7 +2,6 @@ const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 use std::cmp::Ordering;
-use std::str::FromStr;
 
 #[derive(Debug, Clone, Eq, PartialEq)]
 enum Packet {
@@ -27,41 +26,40 @@ impl PartialOrd for Packet {
     }
 }
 
-impl FromStr for Packet {
-    type Err = String;
+impl Packet {
+    fn parse(s: &str) -> Self {
+        Self::parse_chars(&mut s.chars().peekable())
+    }
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        fn parse(chars: &mut std::iter::Peekable<std::str::Chars>) -> Result<Packet, String> {
-            match chars.peek() {
-                Some('[') => {
-                    chars.next();
-                    let mut list = Vec::new();
-                    while let Some(&c) = chars.peek() {
-                        if c == ']' {
-                            chars.next();
-                            return Ok(Packet::List(list));
-                        }
-                        if c == ',' {
-                            chars.next();
-                        } else {
-                            list.push(parse(chars)?);
-                        }
-                    }
-                    Err("Incomplete list: missing closing bracket".into())
-                }
-                Some(c) if c.is_ascii_digit() => {
-                    let mut n = 0;
-                    while let Some(d) = chars.peek().and_then(|c| c.to_digit(10)) {
-                        n = n * 10 + d;
+    fn parse_chars(chars: &mut std::iter::Peekable<std::str::Chars>) -> Self {
+        match chars.peek() {
+            Some('[') => {
+                chars.next();
+                let mut list = Vec::new();
+                while let Some(&c) = chars.peek() {
+                    if c == ']' {
                         chars.next();
+                        return Self::List(list);
                     }
-                    Ok(Packet::Int(n))
+                    if c == ',' {
+                        chars.next();
+                    } else {
+                        list.push(Self::parse_chars(chars));
+                    }
                 }
-                Some(c) => Err(format!("Unexpected character: {}", c)),
-                None => Err("Unexpected end of input".into()),
+                panic!("Incomplete list: missing closing bracket")
             }
+            Some(c) if c.is_ascii_digit() => {
+                let mut n = 0;
+                while let Some(d) = chars.peek().and_then(|c| c.to_digit(10)) {
+                    n = n * 10 + d;
+                    chars.next();
+                }
+                Self::Int(n)
+            }
+            Some(c) => panic!("Unexpected character: {c}"),
+            None => panic!("Unexpected end of input"),
         }
-        parse(&mut s.chars().peekable())
     }
 }
 
@@ -115,32 +113,31 @@ struct Signal {
 }
 
 impl Signal {
-    fn packets(&self) -> &[Packet] {
-        &self.packets
+    fn parse(input: &str) -> Self {
+        Self {
+            packets: input
+                .lines()
+                .filter(|line| !line.is_empty())
+                .map(Packet::parse)
+                .collect(),
+        }
     }
-}
 
-impl FromStr for Signal {
-    type Err = String;
+    fn ordered_indices_sum(&self) -> usize {
+        PairOrderValidator.sum_ordered_indices(&self.packets)
+    }
 
-    fn from_str(input: &str) -> Result<Self, Self::Err> {
-        let packets = input
-            .lines()
-            .filter(|line| !line.is_empty())
-            .map(|line| line.parse::<Packet>())
-            .collect::<Result<Vec<_>, _>>()?;
-        Ok(Self { packets })
+    fn decoder_key(&self) -> usize {
+        TwoSixDecoder.decode(&self.packets)
     }
 }
 
 fn part1(input: &str) -> usize {
-    let signal = Signal::from_str(input).expect("Signal input should be well-formed");
-    PairOrderValidator.sum_ordered_indices(signal.packets())
+    Signal::parse(input).ordered_indices_sum()
 }
 
 fn part2(input: &str) -> usize {
-    let signal = Signal::from_str(input).expect("Signal input should be well-formed");
-    TwoSixDecoder.decode(signal.packets())
+    Signal::parse(input).decoder_key()
 }
 
 fn main() {
@@ -156,7 +153,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_part1() {
+    fn test1_part1() {
         assert_eq!(part1(TEST_INPUT_1), 13);
     }
 
@@ -166,9 +163,10 @@ mod tests {
     }
 
     #[test]
-    fn test_part2() {
+    fn test1_part2() {
         assert_eq!(part2(TEST_INPUT_1), 140);
     }
+
     #[test]
     fn test2_part2() {
         assert_eq!(part2(TEST_INPUT_2), 22713);

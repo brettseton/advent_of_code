@@ -223,15 +223,15 @@ cargo test
 ### Contents
 | Puzzle|Code (Part 1 and 2)|
 |-------|----|
-| [Day 01: TBD](https://adventofcode.com/2026/day/1) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day01/src/main.rs) |
-| [Day 02: TBD](https://adventofcode.com/2026/day/2) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day02/src/main.rs) |
-| [Day 03: TBD](https://adventofcode.com/2026/day/3) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day03/src/main.rs) |
-| [Day 04: TBD](https://adventofcode.com/2026/day/4) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day04/src/main.rs) |
-| [Day 05: TBD](https://adventofcode.com/2026/day/5) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day05/src/main.rs) |
-| [Day 06: TBD](https://adventofcode.com/2026/day/6) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day06/src/main.rs) |
-| [Day 07: TBD](https://adventofcode.com/2026/day/7) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day07/src/main.rs) |
-| [Day 08: TBD](https://adventofcode.com/2026/day/8) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day08/src/main.rs) |
-| [Day 09: TBD](https://adventofcode.com/2026/day/9) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day09/src/main.rs) |
-| [Day 10: TBD](https://adventofcode.com/2026/day/10) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day10/src/main.rs) |
-| [Day 11: TBD](https://adventofcode.com/2026/day/11) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day11/src/main.rs) |
-| [Day 12: TBD](https://adventofcode.com/2026/day/12) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day12/src/main.rs) |
+| [Day 01: Dusty Shed](https://adventofcode.com/2026/day/1) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day01/src/main.rs) |
+| [Day 02: Fulminating Farmland](https://adventofcode.com/2026/day/2) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day02/src/main.rs) |
+| [Day 03: Foggy Forest](https://adventofcode.com/2026/day/3) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day03/src/main.rs) |
+| [Day 04: Perilous Pier](https://adventofcode.com/2026/day/4) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day04/src/main.rs) |
+| [Day 05: Rhythmic Factory](https://adventofcode.com/2026/day/5) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day05/src/main.rs) |
+| [Day 06: Obscured Airfield](https://adventofcode.com/2026/day/6) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day06/src/main.rs) |
+| [Day 07: Lava Flows](https://adventofcode.com/2026/day/7) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day07/src/main.rs) |
+| [Day 08: Word Pass](https://adventofcode.com/2026/day/8) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day08/src/main.rs) |
+| [Day 09: Peaceful Parlor](https://adventofcode.com/2026/day/9) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day09/src/main.rs) |
+| [Day 10: Icy Expanse](https://adventofcode.com/2026/day/10) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day10/src/main.rs) |
+| [Day 11: Sprawling Warehouse](https://adventofcode.com/2026/day/11) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day11/src/main.rs) |
+| [Day 12: Unfathomable Workshop](https://adventofcode.com/2026/day/12) | [🦀](https://github.com/brettseton/advent_of_code/blob/master/2026/day12/src/main.rs) |

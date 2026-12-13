@@ -1,429 +1,246 @@
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
-const IMPOSSIBLE_COST: usize = 1_000_000;
-use std::str::FromStr;
 
-#[derive(Debug, Clone)]
+const MAX_ROWS: usize = 16;
+const NO_SOLUTION: u32 = u32::MAX;
+
 struct Machine {
-    target: Vec<bool>,
+    lights: u64,
     buttons: Vec<Vec<usize>>,
-}
-
-#[derive(Debug, Clone)]
-struct JoltageMachine {
-    buttons: Vec<Vec<usize>>,
-    target: Vec<usize>,
+    joltages: Vec<u16>,
 }
 
 impl Machine {
-    fn parse_buttons(tokens: &[&str]) -> Vec<Vec<usize>> {
-        tokens
-            .iter()
-            .map(|s| {
-                s.trim_matches(|c| c == '(' || c == ')')
-                    .split(',')
-                    .map(|n| n.parse().unwrap())
-                    .collect()
-            })
-            .collect()
-    }
-}
-
-impl FromStr for Machine {
-    type Err = String;
-
-    fn from_str(line: &str) -> Result<Self, Self::Err> {
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        let target_str = parts[0].trim_matches(|c| c == '[' || c == ']');
-        let target: Vec<bool> = target_str.chars().map(|c| c == '#').collect();
-        let buttons = Self::parse_buttons(&parts[1..parts.len() - 1]);
-
-        Ok(Machine { target, buttons })
-    }
-}
-
-impl FromStr for JoltageMachine {
-    type Err = String;
-
-    fn from_str(line: &str) -> Result<Self, Self::Err> {
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        let buttons = Machine::parse_buttons(&parts[1..parts.len() - 1]);
-        let joltage_str = parts.last().unwrap().trim_matches(|c| c == '{' || c == '}');
-        let target: Vec<usize> = joltage_str.split(',').map(|s| s.parse().unwrap()).collect();
-
-        Ok(JoltageMachine { buttons, target })
-    }
-}
-
-trait MachineSolver {
-    fn solve(&self, machine: &Machine) -> usize;
-}
-
-trait JoltageSolver {
-    fn solve(&self, machine: &JoltageMachine) -> usize;
-}
-
-struct BruteForceSolver;
-
-impl MachineSolver for BruteForceSolver {
-    fn solve(&self, machine: &Machine) -> usize {
-        let num_buttons = machine.buttons.len();
-        let num_lights = machine.target.len();
-        let mut min_presses = usize::MAX;
-
-        for mask in 0u32..(1 << num_buttons) {
-            let mut lights = vec![false; num_lights];
-
-            for (i, button) in machine.buttons.iter().enumerate() {
-                if is_bit_set(mask, i) {
-                    toggle_lights(&mut lights, button);
-                }
-            }
-
-            if lights == machine.target {
-                min_presses = min_presses.min(mask.count_ones() as usize);
+    fn parse(line: &str) -> Self {
+        let mut tokens = line.split_whitespace();
+        let diagram = tokens.next().unwrap().trim_matches(['[', ']']);
+        let lights = diagram
+            .bytes()
+            .enumerate()
+            .filter(|&(_, tile)| tile == b'#')
+            .fold(0, |lights, (row, _)| lights | 1u64 << row);
+        let mut buttons = Vec::new();
+        let mut joltages = Vec::new();
+        for token in tokens {
+            let inner = token.trim_matches(['(', ')', '{', '}']);
+            if token.starts_with('(') {
+                buttons.push(inner.split(',').map(|n| n.parse().unwrap()).collect());
+            } else {
+                joltages = inner.split(',').map(|n| n.parse().unwrap()).collect();
             }
         }
-
-        min_presses
-    }
-}
-
-fn is_bit_set<T: Into<u64>>(mask: T, index: usize) -> bool {
-    (mask.into() >> index) & 1 == 1
-}
-
-fn toggle_lights(lights: &mut [bool], button: &[usize]) {
-    for &light_idx in button {
-        if light_idx < lights.len() {
-            lights[light_idx] = !lights[light_idx];
+        assert!(diagram.len() <= MAX_ROWS && joltages.len() <= MAX_ROWS);
+        assert!(buttons.len() <= 64);
+        Self {
+            lights,
+            buttons,
+            joltages,
         }
     }
+
+    fn parse_all(input: &str) -> impl Iterator<Item = Self> {
+        input.lines().map(Self::parse)
+    }
+
+    fn rows(&self) -> usize {
+        self.joltages.len()
+    }
 }
 
-struct GF2Solver {
-    t_rows: Vec<u64>,
+struct Gf2Solver {
+    transform: Vec<u64>,
     pivots: Vec<Option<usize>>,
     kernel_basis: Vec<u64>,
-    num_rows: usize,
 }
 
-impl GF2Solver {
-    fn new(buttons: &[Vec<usize>], num_rows: usize) -> Self {
-        assert!(num_rows <= 64, "Too many joltages for u64 bitmask");
-        let num_buttons = buttons.len();
-        let mut r_rows = Self::build_button_matrix(buttons, num_rows);
-        let mut t_rows = Self::build_identity_matrix(num_rows);
-        let pivots = Self::gaussian_elimination(&mut r_rows, &mut t_rows, num_buttons);
-        let kernel_basis = Self::compute_kernel_basis(&r_rows, &pivots, num_buttons, num_rows);
-
+impl Gf2Solver {
+    fn new(buttons: &[Vec<usize>], rows: usize) -> Self {
+        let mut reduced = vec![0u64; rows];
+        for (button, indices) in buttons.iter().enumerate() {
+            for &row in indices {
+                reduced[row] |= 1 << button;
+            }
+        }
+        let mut transform: Vec<u64> = (0..rows).map(|row| 1 << row).collect();
+        let mut pivots = vec![None; rows];
+        let mut next_row = 0;
+        for column in 0..buttons.len() {
+            let Some(found) = (next_row..rows).find(|&row| reduced[row] >> column & 1 == 1) else {
+                continue;
+            };
+            reduced.swap(next_row, found);
+            transform.swap(next_row, found);
+            for row in 0..rows {
+                if row != next_row && reduced[row] >> column & 1 == 1 {
+                    reduced[row] ^= reduced[next_row];
+                    transform[row] ^= transform[next_row];
+                }
+            }
+            pivots[next_row] = Some(column);
+            next_row += 1;
+        }
+        let mut kernel_basis = Vec::new();
+        for free in (0..buttons.len()).filter(|&column| !pivots.contains(&Some(column))) {
+            let mut vector = 1u64 << free;
+            for (row, pivot) in pivots.iter().enumerate() {
+                if let Some(pivot) = pivot
+                    && reduced[row] >> free & 1 == 1
+                {
+                    vector |= 1 << pivot;
+                }
+            }
+            kernel_basis.push(vector);
+        }
         Self {
-            t_rows,
+            transform,
             pivots,
             kernel_basis,
-            num_rows,
         }
     }
 
-    fn build_button_matrix(buttons: &[Vec<usize>], num_rows: usize) -> Vec<u64> {
-        let mut matrix = vec![0u64; num_rows];
-        for (j, indices) in buttons.iter().enumerate() {
-            for &i in indices {
-                if i < num_rows {
-                    matrix[i] |= 1 << j;
-                }
+    fn particular_solution(&self, parity: u64) -> Option<u64> {
+        let mut solution = 0u64;
+        for (&transform, pivot) in self.transform.iter().zip(&self.pivots) {
+            let needed = (transform & parity).count_ones() % 2 == 1;
+            match pivot {
+                Some(pivot) => solution |= u64::from(needed) << pivot,
+                None if needed => return None,
+                None => {}
             }
         }
-        matrix
+        Some(solution)
     }
 
-    fn build_identity_matrix(num_rows: usize) -> Vec<u64> {
-        let mut matrix = vec![0u64; num_rows];
-        for (i, row) in matrix.iter_mut().enumerate() {
-            *row = 1 << i;
-        }
-        matrix
-    }
-
-    fn gaussian_elimination(
-        r_rows: &mut [u64],
-        t_rows: &mut [u64],
-        num_buttons: usize,
-    ) -> Vec<Option<usize>> {
-        let num_rows = r_rows.len();
-        let mut pivots = vec![None; num_rows];
-        let mut next_row = 0;
-
-        for j in 0..num_buttons {
-            if let Some(pivot_row) = Self::find_pivot_row(r_rows, next_row, j) {
-                r_rows.swap(next_row, pivot_row);
-                t_rows.swap(next_row, pivot_row);
-                Self::eliminate_column(r_rows, t_rows, next_row, j);
-                pivots[next_row] = Some(j);
-                next_row += 1;
+    fn solutions(&self, parity: u64) -> impl Iterator<Item = u64> {
+        let particular = self.particular_solution(parity);
+        let basis = &self.kernel_basis;
+        let count = if particular.is_some() {
+            1u64 << basis.len()
+        } else {
+            0
+        };
+        let mut current = particular.unwrap_or(0);
+        (0..count).map(move |step| {
+            if step > 0 {
+                current ^= basis[step.trailing_zeros() as usize];
             }
-        }
+            current
+        })
+    }
+}
 
-        pivots
+#[derive(Default)]
+struct FxHasher(u64);
+
+impl Hasher for FxHasher {
+    fn finish(&self) -> u64 {
+        self.0
     }
 
-    fn find_pivot_row(r_rows: &[u64], start_row: usize, column: usize) -> Option<usize> {
-        r_rows
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut word = [0u8; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(word))
+                .wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+}
+
+type Joltages = [u16; MAX_ROWS];
+
+struct JoltageSearch<'a> {
+    buttons: &'a [Vec<usize>],
+    solver: Gf2Solver,
+    memo: HashMap<Joltages, u32, BuildHasherDefault<FxHasher>>,
+}
+
+impl<'a> JoltageSearch<'a> {
+    fn new(machine: &'a Machine) -> Self {
+        Self {
+            buttons: &machine.buttons,
+            solver: Gf2Solver::new(&machine.buttons, machine.rows()),
+            memo: HashMap::default(),
+        }
+    }
+
+    fn parity(joltages: &Joltages) -> u64 {
+        joltages
             .iter()
             .enumerate()
-            .skip(start_row)
-            .find(|(_, row)| is_bit_set(**row, column))
-            .map(|(i, _)| i)
+            .fold(0, |parity, (row, &joltage)| {
+                parity | u64::from(joltage & 1) << row
+            })
     }
 
-    fn eliminate_column(r_rows: &mut [u64], t_rows: &mut [u64], pivot_row: usize, column: usize) {
-        let num_rows = r_rows.len();
-        for i in 0..num_rows {
-            if i != pivot_row && is_bit_set(r_rows[i], column) {
-                r_rows[i] ^= r_rows[pivot_row];
-                t_rows[i] ^= t_rows[pivot_row];
+    fn halved_remainder(&self, presses: u64, joltages: &Joltages) -> Option<Joltages> {
+        let mut remaining = *joltages;
+        let mut bits = presses;
+        while bits != 0 {
+            for &row in &self.buttons[bits.trailing_zeros() as usize] {
+                remaining[row] = remaining[row].checked_sub(1)?;
             }
+            bits &= bits - 1;
         }
+        for joltage in &mut remaining {
+            assert!(*joltage % 2 == 0);
+            *joltage /= 2;
+        }
+        Some(remaining)
     }
 
-    fn compute_kernel_basis(
-        r_rows: &[u64],
-        pivots: &[Option<usize>],
-        num_buttons: usize,
-        num_rows: usize,
-    ) -> Vec<u64> {
-        let is_pivot = Self::mark_pivot_columns(pivots, num_buttons);
-        let mut kernel_basis = Vec::new();
-
-        for (f, &pivot) in is_pivot.iter().enumerate() {
-            if !pivot {
-                let mut v = 1 << f;
-                for i in 0..num_rows {
-                    if let Some(p) = pivots[i]
-                        && is_bit_set(r_rows[i], f)
-                    {
-                        v |= 1 << p;
-                    }
-                }
-                kernel_basis.push(v);
-            }
-        }
-
-        kernel_basis
-    }
-
-    fn mark_pivot_columns(pivots: &[Option<usize>], num_buttons: usize) -> Vec<bool> {
-        let mut is_pivot = vec![false; num_buttons];
-        for p in pivots.iter().flatten() {
-            is_pivot[*p] = true;
-        }
-        is_pivot
-    }
-
-    fn for_each_solution<F>(&self, target_parity: u64, mut f: F) -> bool
-    where
-        F: FnMut(u64),
-    {
-        let b_prime = self.compute_transformed_target(target_parity);
-
-        if !self.is_system_consistent(b_prime) {
-            return false;
-        }
-
-        let x_p = self.find_particular_solution(b_prime);
-        let num_k = self.kernel_basis.len();
-
-        for mask in 0u64..(1 << num_k) {
-            let mut x = x_p;
-            for (i, &basis) in self.kernel_basis.iter().enumerate() {
-                if is_bit_set(mask, i) {
-                    x ^= basis;
-                }
-            }
-            f(x);
-        }
-        true
-    }
-
-    fn compute_transformed_target(&self, target_parity: u64) -> u64 {
-        let mut b_prime = 0u64;
-        for (i, row) in self.t_rows.iter().enumerate() {
-            if (row & target_parity).count_ones() % 2 == 1 {
-                b_prime |= 1 << i;
-            }
-        }
-        b_prime
-    }
-
-    fn is_system_consistent(&self, b_prime: u64) -> bool {
-        (0..self.num_rows).all(|i| self.pivots[i].is_some() || !is_bit_set(b_prime, i))
-    }
-
-    fn find_particular_solution(&self, b_prime: u64) -> u64 {
-        let mut x_p = 0u64;
-        for (i, &pivot) in self.pivots.iter().enumerate() {
-            if let Some(p) = pivot
-                && is_bit_set(b_prime, i)
-            {
-                x_p |= 1 << p;
-            }
-        }
-        x_p
-    }
-}
-
-struct LinearSolver {
-    memo: std::collections::HashMap<Vec<usize>, usize>,
-    row_map: Vec<Vec<usize>>,
-    gf2_solver: Option<std::rc::Rc<GF2Solver>>,
-}
-
-impl LinearSolver {
-    fn new(buttons: Vec<Vec<usize>>, num_joltages: usize) -> Self {
-        let gf2_solver = if num_joltages > 0 {
-            Some(std::rc::Rc::new(GF2Solver::new(&buttons, num_joltages)))
-        } else {
-            None
-        };
-
-        let mut row_map = vec![vec![]; num_joltages];
-        for (btn_idx, indices) in buttons.iter().enumerate() {
-            for &row_idx in indices {
-                if row_idx < num_joltages {
-                    row_map[row_idx].push(btn_idx);
-                }
-            }
-        }
-
-        Self {
-            memo: std::collections::HashMap::new(),
-            row_map,
-            gf2_solver,
-        }
-    }
-
-    fn solve_recursive(&mut self, joltages: &[usize]) -> usize {
-        if self.is_solved(joltages) {
+    fn fewest_presses(&mut self, joltages: &Joltages) -> u32 {
+        if joltages.iter().all(|&joltage| joltage == 0) {
             return 0;
         }
-
-        if self.is_impossible(joltages) {
-            return IMPOSSIBLE_COST;
+        if let Some(&cached) = self.memo.get(joltages) {
+            return cached;
         }
-
-        if let Some(&result) = self.memo.get(joltages) {
-            return result;
-        }
-
-        let min_presses = self.compute_min_presses(joltages);
-        self.memo.insert(joltages.to_vec(), min_presses);
-        min_presses
-    }
-
-    fn is_solved(&self, joltages: &[usize]) -> bool {
-        joltages.iter().all(|&x| x == 0)
-    }
-
-    fn is_impossible(&self, joltages: &[usize]) -> bool {
-        joltages.iter().any(|&x| x > IMPOSSIBLE_COST)
-    }
-
-    fn compute_min_presses(&mut self, joltages: &[usize]) -> usize {
-        let target_parity = self.joltages_to_parity(joltages);
-        let mut min_total = IMPOSSIBLE_COST;
-
-        let solver = self
-            .gf2_solver
-            .as_ref()
-            .expect("Solver should be initialized")
-            .clone();
-
-        let found = solver.for_each_solution(target_parity, |mask| {
-            if let Some(cost) = self.evaluate_solution(mask, joltages)
-                && cost < min_total
-            {
-                min_total = cost;
-            }
-        });
-
-        if !found {
-            return IMPOSSIBLE_COST;
-        }
-
-        min_total
-    }
-
-    fn joltages_to_parity(&self, joltages: &[usize]) -> u64 {
-        let mut parity = 0u64;
-        for (i, &val) in joltages.iter().enumerate() {
-            if val % 2 == 1 {
-                parity |= 1 << i;
+        let candidates: Vec<u64> = self.solver.solutions(Self::parity(joltages)).collect();
+        let mut best = NO_SOLUTION;
+        for presses in candidates {
+            let Some(halved) = self.halved_remainder(presses, joltages) else {
+                continue;
+            };
+            let rest = self.fewest_presses(&halved);
+            if rest != NO_SOLUTION {
+                best = best.min(presses.count_ones() + 2 * rest);
             }
         }
-        parity
-    }
-
-    fn evaluate_solution(&mut self, mask: u64, joltages: &[usize]) -> Option<usize> {
-        let next_joltages = self.compute_next_state(mask, joltages)?;
-        let recursive_cost = self.solve_recursive(&next_joltages);
-
-        if recursive_cost < IMPOSSIBLE_COST {
-            let button_presses = mask.count_ones() as usize;
-            Some(button_presses + 2 * recursive_cost)
-        } else {
-            None
-        }
-    }
-
-    fn compute_next_state(&self, mask: u64, joltages: &[usize]) -> Option<Vec<usize>> {
-        let mut next_joltages = Vec::with_capacity(joltages.len());
-        for (i, &joltage) in joltages.iter().enumerate() {
-            let mut press_count = 0;
-            for &btn_idx in &self.row_map[i] {
-                if is_bit_set(mask, btn_idx) {
-                    press_count += 1;
-                }
-            }
-
-            if press_count > joltage {
-                return None;
-            }
-            let rem = joltage - press_count;
-            if rem % 2 != 0 {
-                return None;
-            }
-            next_joltages.push(rem / 2);
-        }
-        Some(next_joltages)
+        self.memo.insert(*joltages, best);
+        best
     }
 }
 
-impl JoltageSolver for LinearSolver {
-    fn solve(&self, machine: &JoltageMachine) -> usize {
-        let mut solver = LinearSolver::new(machine.buttons.clone(), machine.target.len());
-        solver.solve_recursive(&machine.target)
+impl Machine {
+    fn fewest_light_presses(&self) -> u32 {
+        Gf2Solver::new(&self.buttons, self.rows())
+            .solutions(self.lights)
+            .map(u64::count_ones)
+            .min()
+            .unwrap()
     }
-}
 
-fn solve_puzzle<T, S>(input: &str, solver: S) -> i32
-where
-    T: FromStr,
-    <T as FromStr>::Err: std::fmt::Debug,
-    S: for<'a> Fn(&'a T) -> usize,
-{
-    input
-        .lines()
-        .map(|line| line.parse::<T>().unwrap())
-        .map(|machine| solver(&machine))
-        .sum::<usize>() as i32
+    fn fewest_joltage_presses(&self) -> u32 {
+        let mut target = [0u16; MAX_ROWS];
+        target[..self.rows()].copy_from_slice(&self.joltages);
+        JoltageSearch::new(self).fewest_presses(&target)
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    solve_puzzle(input, |machine| BruteForceSolver.solve(machine))
+    Machine::parse_all(input)
+        .map(|machine| machine.fewest_light_presses() as i32)
+        .sum()
 }
 
 fn part2(input: &str) -> i32 {
-    solve_puzzle(input, |machine| LinearSolver::new(vec![], 0).solve(machine))
+    Machine::parse_all(input)
+        .map(|machine| machine.fewest_joltage_presses() as i32)
+        .sum()
 }
 
 fn main() {

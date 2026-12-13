@@ -1,168 +1,132 @@
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Point {
-    r: i32,
-    c: i32,
-}
-
-impl Point {
-    fn new(r: i32, c: i32) -> Self {
-        Self { r, c }
-    }
-
-    fn neighbors(&self) -> [Point; 5] {
-        [
-            Point::new(self.r, self.c),     // Wait
-            Point::new(self.r - 1, self.c), // Up
-            Point::new(self.r + 1, self.c), // Down
-            Point::new(self.r, self.c - 1), // Left
-            Point::new(self.r, self.c + 1), // Right
-        ]
-    }
-}
+type Row = u128;
 
 struct BlizzardBasin {
     width: usize,
     height: usize,
-    cycle: usize,
-    /// Precomputed blizzard occupancy: [time % cycle][row][col]
-    occupied: Vec<bool>,
+    column_mask: Row,
+    right: Vec<Row>,
+    left: Vec<Row>,
+    down: Vec<Row>,
+    up: Vec<Row>,
+}
+
+#[derive(Clone, Copy)]
+enum Trip {
+    Forward,
+    Back,
 }
 
 impl BlizzardBasin {
-    fn new(input: &str) -> Self {
+    fn parse(input: &str) -> Self {
         let lines: Vec<&str> = input.trim().lines().collect();
         let height = lines.len() - 2;
         let width = lines[0].len() - 2;
-        let cycle = lcm(width, height);
+        assert!(width < Row::BITS as usize);
 
-        let mut initial_blizzards = Vec::new();
-        for (r, line) in lines.iter().enumerate().skip(1).take(height) {
-            for (c, char) in line.chars().enumerate().skip(1).take(width) {
-                if char != '.' {
-                    initial_blizzards.push((r - 1, c - 1, char));
+        let mut right = vec![0; height];
+        let mut left = vec![0; height];
+        let mut down = vec![0; height];
+        let mut up = vec![0; height];
+        for (r, line) in lines[1..=height].iter().enumerate() {
+            for (c, byte) in line.bytes().skip(1).take(width).enumerate() {
+                let bit: Row = 1 << c;
+                match byte {
+                    b'>' => right[r] |= bit,
+                    b'<' => left[r] |= bit,
+                    b'v' => down[r] |= bit,
+                    b'^' => up[r] |= bit,
+                    _ => {}
                 }
-            }
-        }
-
-        let mut occupied = vec![false; cycle * height * width];
-        for t in 0..cycle {
-            for &(r, c, dir) in &initial_blizzards {
-                let (nr, nc) = match dir {
-                    '>' => (r, (c + t) % width),
-                    '<' => (r, (c + width - (t % width)) % width),
-                    'v' => ((r + t) % height, c),
-                    '^' => ((height + r - (t % height)) % height, c),
-                    _ => unreachable!(),
-                };
-                occupied[t * height * width + nr * width + nc] = true;
             }
         }
 
         Self {
             width,
             height,
-            cycle,
-            occupied,
+            column_mask: (1 << width) - 1,
+            right,
+            left,
+            down,
+            up,
         }
     }
 
-    /// Checks if a blizzard occupies the given coordinate at a specific time.
-    fn has_blizzard(&self, p: Point, t: usize) -> bool {
-        if p.r < 0 || p.r >= self.height as i32 || p.c < 0 || p.c >= self.width as i32 {
-            return false;
+    fn crossing_time(&self) -> usize {
+        self.shortest_path(Trip::Forward, 0)
+    }
+
+    fn round_trip_time(&self) -> usize {
+        let t1 = self.crossing_time();
+        let t2 = self.shortest_path(Trip::Back, t1);
+        self.shortest_path(Trip::Forward, t2)
+    }
+
+    fn rotate_left(&self, row: Row, by: usize) -> Row {
+        if by == 0 {
+            row
+        } else {
+            ((row << by) | (row >> (self.width - by))) & self.column_mask
         }
-        let t_mod = t % self.cycle;
-        self.occupied[t_mod * self.height * self.width + p.r as usize * self.width + p.c as usize]
     }
 
-    /// Maps (time % cycle, row, col) to a flat index for the visited set.
-    fn visited_index(&self, p: Point, t: usize) -> usize {
-        let t_mod = t % self.cycle;
-        // row is shifted by 1 to accommodate the start/end points at r=-1 and r=height
-        let r_idx = (p.r + 1) as usize;
-        t_mod * (self.height + 2) * self.width + r_idx * self.width + p.c as usize
+    fn blizzards_at(&self, t: usize, out: &mut [Row]) {
+        let (tw, th) = (t % self.width, t % self.height);
+        for r in 0..self.height {
+            out[r + 1] = self.rotate_left(self.right[r], tw)
+                | self.rotate_left(self.left[r], (self.width - tw) % self.width)
+                | self.down[(r + self.height - th) % self.height]
+                | self.up[(r + th) % self.height];
+        }
     }
 
-    /// Finds the shortest path from start to end beginning at start_time.
-    fn shortest_path(&self, start: Point, end: Point, start_time: usize) -> Option<usize> {
-        let mut current_states = vec![start];
-        let mut visited = vec![false; self.cycle * (self.height + 2) * self.width];
-        visited[self.visited_index(start, start_time)] = true;
+    fn shortest_path(&self, trip: Trip, start_time: usize) -> usize {
+        let rows = self.height + 2;
+        let (start_row, start_col, end_row, end_col) = match trip {
+            Trip::Forward => (0, 0, rows - 1, self.width - 1),
+            Trip::Back => (rows - 1, self.width - 1, 0, 0),
+        };
+        let mut open: Vec<Row> = vec![self.column_mask; rows];
+        open[0] = 1;
+        open[rows - 1] = 1 << (self.width - 1);
+
+        let mut frontier = vec![0; rows];
+        frontier[start_row] = 1 << start_col;
+        let mut blizzards = vec![0; rows];
+        let mut next = vec![0; rows];
 
         for t in start_time.. {
-            let next_t = t + 1;
-            let mut next_states = Vec::with_capacity(current_states.len() * 2);
-
-            for p in current_states {
-                for next_p in p.neighbors() {
-                    if next_p == end {
-                        return Some(next_t);
-                    }
-
-                    // Valid moves: staying at start/end, or moving into the valley if no blizzard
-                    let is_start_or_end = next_p == start;
-                    let is_in_valley = next_p.r >= 0
-                        && next_p.r < self.height as i32
-                        && next_p.c >= 0
-                        && next_p.c < self.width as i32;
-
-                    if (is_start_or_end || is_in_valley) && !self.has_blizzard(next_p, next_t) {
-                        let v_idx = self.visited_index(next_p, next_t);
-                        if !visited[v_idx] {
-                            visited[v_idx] = true;
-                            next_states.push(next_p);
-                        }
-                    }
-                }
+            self.blizzards_at(t + 1, &mut blizzards);
+            for r in 0..rows {
+                let above = if r > 0 { frontier[r - 1] } else { 0 };
+                let below = if r + 1 < rows { frontier[r + 1] } else { 0 };
+                let f = frontier[r];
+                next[r] = (f | (f << 1) | (f >> 1) | above | below) & open[r] & !blizzards[r];
             }
-            if next_states.is_empty() {
-                return None;
+            if next[end_row] >> end_col & 1 == 1 {
+                return t + 1;
             }
-            current_states = next_states;
+            assert!(next.iter().any(|&r| r != 0), "no path");
+            std::mem::swap(&mut frontier, &mut next);
         }
-        None
-    }
-}
-
-fn gcd(a: usize, b: usize) -> usize {
-    if b == 0 { a } else { gcd(b, a % b) }
-}
-
-fn lcm(a: usize, b: usize) -> usize {
-    if a == 0 || b == 0 {
-        0
-    } else {
-        (a * b) / gcd(a, b)
+        unreachable!()
     }
 }
 
 fn part1(input: &str) -> usize {
-    let basin = BlizzardBasin::new(input);
-    let start = Point::new(-1, 0);
-    let end = Point::new(basin.height as i32, (basin.width - 1) as i32);
-    basin.shortest_path(start, end, 0).unwrap_or(0)
+    BlizzardBasin::parse(input).crossing_time()
 }
 
 fn part2(input: &str) -> usize {
-    let basin = BlizzardBasin::new(input);
-    let start = Point::new(-1, 0);
-    let end = Point::new(basin.height as i32, (basin.width - 1) as i32);
-
-    let t1 = basin.shortest_path(start, end, 0).expect("No path to goal");
-    let t2 = basin
-        .shortest_path(end, start, t1)
-        .expect("No path back to start");
-    basin
-        .shortest_path(start, end, t2)
-        .expect("No path to goal again")
+    BlizzardBasin::parse(input).round_trip_time()
 }
 
 fn main() {
     println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
     println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
     println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
     println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
 }

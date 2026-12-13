@@ -1,5 +1,4 @@
 use std::fmt;
-use std::str::FromStr;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
@@ -29,7 +28,6 @@ impl<Role> SectionId<Role> {
     }
 }
 
-// Special comparison logic to allow comparing Start with End
 impl PartialEq<SectionId<EndRole>> for SectionId<StartRole> {
     fn eq(&self, other: &SectionId<EndRole>) -> bool {
         self.0 == other.0
@@ -60,94 +58,65 @@ struct Range {
     end: EndId,
 }
 
-#[derive(Debug)]
-enum ParseRangeError {
-    InvalidFormat(String),
-    InvalidBound(String, std::num::ParseIntError),
-    InvertedRange(StartId, EndId),
-}
-
-impl fmt::Display for ParseRangeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidFormat(s) => {
-                write!(f, "Invalid range format (expected 'start-end'): {}", s)
-            }
-            Self::InvalidBound(s, e) => write!(f, "Failed to parse bound '{}': {}", s, e),
-            Self::InvertedRange(s, e) => {
-                write!(f, "Range start ({}) is greater than end ({})", s, e)
-            }
-        }
-    }
-}
-
-impl std::error::Error for ParseRangeError {}
-
-impl FromStr for Range {
-    type Err = ParseRangeError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+impl Range {
+    fn parse(s: &str) -> Self {
         let (start_s, end_s) = s
             .split_once('-')
-            .ok_or_else(|| ParseRangeError::InvalidFormat(s.to_string()))?;
-
-        let start_val = start_s
-            .parse::<u32>()
-            .map_err(|e| ParseRangeError::InvalidBound(start_s.to_string(), e))?;
-        let end_val = end_s
-            .parse::<u32>()
-            .map_err(|e| ParseRangeError::InvalidBound(end_s.to_string(), e))?;
-
-        let start = StartId::new(start_val);
-        let end = EndId::new(end_val);
-
-        if start.0 > end.0 {
-            return Err(ParseRangeError::InvertedRange(start, end));
-        }
-
-        Ok(Range { start, end })
+            .unwrap_or_else(|| panic!("Invalid range format (expected 'start-end'): {s}"));
+        let start = StartId::new(start_s.parse().expect("bad range bound"));
+        let end = EndId::new(end_s.parse().expect("bad range bound"));
+        assert!(
+            start.0 <= end.0,
+            "Range start ({start}) is greater than end ({end})"
+        );
+        Range { start, end }
     }
-}
 
-impl Range {
     fn contains(&self, other: &Range) -> bool {
-        // Here we compare Start with Start, and End with End
         self.start.0 <= other.start.0 && self.end.0 >= other.end.0
     }
 
     fn overlaps(&self, other: &Range) -> bool {
-        // Here we compare Start with End, enabled by our cross-type PartialOrd
         self.start <= other.end && self.end >= other.start
     }
 }
 
+struct Pairs(Vec<(Range, Range)>);
+
+impl Pairs {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .lines()
+                .filter(|l| !l.is_empty())
+                .map(|line| {
+                    let (r1, r2) = line
+                        .split_once(',')
+                        .unwrap_or_else(|| panic!("Invalid line format: {line}"));
+                    (Range::parse(r1), Range::parse(r2))
+                })
+                .collect(),
+        )
+    }
+
+    fn count_containing(&self) -> usize {
+        self.0
+            .iter()
+            .filter(|(r1, r2)| r1.contains(r2) || r2.contains(r1))
+            .count()
+    }
+
+    fn count_overlapping(&self) -> usize {
+        self.0.iter().filter(|(r1, r2)| r1.overlaps(r2)).count()
+    }
+}
+
 fn part1(input: &str) -> usize {
-    parse_pairs(input)
-        .expect("Failed to parse input")
-        .filter(|(r1, r2)| r1.contains(r2) || r2.contains(r1))
-        .count()
+    Pairs::parse(input).count_containing()
 }
 
 fn part2(input: &str) -> usize {
-    parse_pairs(input)
-        .expect("Failed to parse input")
-        .filter(|(r1, r2)| r1.overlaps(r2))
-        .count()
-}
-
-fn parse_pairs(
-    input: &str,
-) -> Result<impl Iterator<Item = (Range, Range)>, Box<dyn std::error::Error>> {
-    let mut results = Vec::new();
-    for line in input.lines().filter(|l| !l.is_empty()) {
-        let (r1_s, r2_s) = line
-            .split_once(',')
-            .ok_or_else(|| format!("Invalid line format: {}", line))?;
-        let r1 = Range::from_str(r1_s)?;
-        let r2 = Range::from_str(r2_s)?;
-        results.push((r1, r2));
-    }
-    Ok(results.into_iter())
+    Pairs::parse(input).count_overlapping()
 }
 
 fn main() {

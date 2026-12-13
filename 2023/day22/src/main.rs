@@ -1,34 +1,7 @@
-use std::{
-    collections::{HashSet, VecDeque},
-    fs,
-    str::FromStr,
-};
+use std::collections::{HashSet, VecDeque};
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let brick_stack = BrickStack::new(&input);
-    brick_stack.get_disintegration_count_and_fallen_sum().0
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let brick_stack = BrickStack::new(&input);
-    brick_stack.get_disintegration_count_and_fallen_sum().1
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 #[derive(Debug, Clone)]
 struct Brick {
@@ -37,6 +10,14 @@ struct Brick {
 }
 
 impl Brick {
+    fn parse(input: &str) -> Self {
+        let (start, end) = input.split_once('~').expect("brick ends");
+        Self {
+            start_point: Point3D::parse(start),
+            end_point: Point3D::parse(end),
+        }
+    }
+
     fn x_range(&self) -> std::ops::RangeInclusive<usize> {
         self.start_point.x.min(self.end_point.x)..=self.start_point.x.max(self.end_point.x)
     }
@@ -58,20 +39,6 @@ impl Brick {
     }
 }
 
-impl FromStr for Brick {
-    type Err = Point3DErr;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut parts = s.split('~');
-        let start_point = parts.next().ok_or(Point3DErr)?.parse()?;
-        let end_point = parts.next().ok_or(Point3DErr)?.parse()?;
-        Ok(Brick {
-            start_point,
-            end_point,
-        })
-    }
-}
-
 #[derive(Debug, Clone)]
 struct Point3D {
     x: usize,
@@ -79,24 +46,16 @@ struct Point3D {
     z: usize,
 }
 
-#[derive(Debug)]
-struct Point3DErr;
+impl Point3D {
+    fn parse(input: &str) -> Self {
+        let coords: Vec<&str> = input.split(',').collect();
+        assert_eq!(coords.len(), 3, "bad point {input:?}");
 
-impl FromStr for Point3D {
-    type Err = Point3DErr;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let coords: Vec<&str> = s.split(',').collect();
-
-        if coords.len() != 3 {
-            return Err(Point3DErr);
+        Self {
+            x: coords[0].trim().parse().unwrap(),
+            y: coords[1].trim().parse().unwrap(),
+            z: coords[2].trim().parse().unwrap(),
         }
-
-        let x = coords[0].trim().parse().unwrap();
-        let y = coords[1].trim().parse().unwrap();
-        let z = coords[2].trim().parse().unwrap();
-
-        Ok(Point3D { x, y, z })
     }
 }
 
@@ -105,11 +64,13 @@ struct BrickStack {
 }
 
 impl BrickStack {
-    pub fn new(str: &str) -> BrickStack {
-        BrickStack::from_str(str).expect("")
+    fn parse(input: &str) -> Self {
+        let bricks = input.lines().map(Brick::parse).collect();
+
+        Self { bricks }
     }
 
-    pub fn get_disintegration_count_and_fallen_sum(&self) -> (usize, usize) {
+    fn get_disintegration_count_and_fallen_sum(&self) -> (usize, usize) {
         let mut bricks = self.bricks.clone();
         bricks.sort_by_key(|b| b.min_z());
 
@@ -181,42 +142,47 @@ impl BrickStack {
     }
 }
 
-#[derive(Debug)]
-struct BrickStackError;
+fn part1(input: &str) -> usize {
+    BrickStack::parse(input)
+        .get_disintegration_count_and_fallen_sum()
+        .0
+}
 
-impl FromStr for BrickStack {
-    type Err = BrickStackError;
+fn part2(input: &str) -> usize {
+    BrickStack::parse(input)
+        .get_disintegration_count_and_fallen_sum()
+        .1
+}
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let bricks: Vec<Brick> = s
-            .lines()
-            .map(|s| s.parse().expect("Failed to parse brick"))
-            .collect();
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-        Ok(BrickStack { bricks })
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 5);
     }
-}
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt");
-    assert_eq!(ans, 5);
-}
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 492);
+    }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt");
-    assert_eq!(ans, 492);
-}
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 7);
+    }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 7);
-}
-
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 86556);
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 86556);
+    }
 }

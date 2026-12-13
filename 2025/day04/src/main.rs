@@ -99,7 +99,7 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(input: &str) -> Self {
+    fn parse(input: &str) -> Self {
         let cells: Vec<Vec<Cell>> = input
             .lines()
             .map(|line| line.chars().map(Cell::from).collect())
@@ -236,7 +236,7 @@ impl<R: StabilityRule> Simulator<R> {
         count
     }
 
-    fn count_removable_cells(&mut self) -> usize {
+    fn count_removable_cells(mut self) -> usize {
         std::iter::from_fn(|| {
             let removed = self.remove_unstable_cells();
             (removed > 0).then_some(removed)
@@ -246,13 +246,11 @@ impl<R: StabilityRule> Simulator<R> {
 }
 
 fn part1(input: &str) -> usize {
-    let simulator = Simulator::new(Grid::new(input), NeighborCountRule::default());
-    simulator.count_unstable()
+    Simulator::new(Grid::parse(input), NeighborCountRule::default()).count_unstable()
 }
 
 fn part2(input: &str) -> usize {
-    let mut simulator = Simulator::new(Grid::new(input), NeighborCountRule::default());
-    simulator.count_removable_cells()
+    Simulator::new(Grid::parse(input), NeighborCountRule::default()).count_removable_cells()
 }
 
 fn main() {

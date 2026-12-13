@@ -89,29 +89,35 @@ impl FileSystem {
         self.root.calculate_sizes(&mut sizes);
         sizes
     }
+
+    fn small_dirs_total(&self) -> u64 {
+        self.dir_sizes()
+            .into_iter()
+            .filter(|&size| size <= PART1_SIZE_LIMIT)
+            .sum()
+    }
+
+    fn smallest_dir_to_delete(&self) -> u64 {
+        let sizes = self.dir_sizes();
+
+        let used_space = *sizes.iter().max().unwrap_or(&0);
+        let current_free_space = TOTAL_DISK_SPACE.saturating_sub(used_space);
+        let need_to_free = UPDATE_REQUIRED_SPACE.saturating_sub(current_free_space);
+
+        sizes
+            .into_iter()
+            .filter(|&size| size >= need_to_free)
+            .min()
+            .unwrap_or(0)
+    }
 }
 
 fn part1(input: &str) -> u64 {
-    let fs = FileSystem::parse(input);
-    fs.dir_sizes()
-        .into_iter()
-        .filter(|&size| size <= PART1_SIZE_LIMIT)
-        .sum()
+    FileSystem::parse(input).small_dirs_total()
 }
 
 fn part2(input: &str) -> u64 {
-    let fs = FileSystem::parse(input);
-    let sizes = fs.dir_sizes();
-
-    let used_space = *sizes.iter().max().unwrap_or(&0);
-    let current_free_space = TOTAL_DISK_SPACE.saturating_sub(used_space);
-    let need_to_free = UPDATE_REQUIRED_SPACE.saturating_sub(current_free_space);
-
-    sizes
-        .into_iter()
-        .filter(|&size| size >= need_to_free)
-        .min()
-        .unwrap_or(0)
+    FileSystem::parse(input).smallest_dir_to_delete()
 }
 
 fn main() {

@@ -1,38 +1,15 @@
-use std::{fs, str::FromStr};
-
-fn main() {
-    let ans = part1("input/test1.txt", 7.0, 27.0);
-    println!("part 1 test 1 : {}", ans);
-
-    let ans = part1("input/test2.txt", 200000000000000.0, 400000000000000.0);
-    println!("part 1 test 2 : {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 : {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 : {}", ans);
-}
-
-fn part1(file_path: &str, min_bound: f64, max_bound: f64) -> usize {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let hail_storm = HailStorm::new(&input);
-    return hail_storm.get_collision_count(min_bound, max_bound);
-}
-
-fn part2(file_path: &str) -> f64 {
-    let input = fs::read_to_string(file_path).expect("file input");
-    let hail_storm = HailStorm::new(&input);
-    return hail_storm.get_magic_stone();
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 struct HailStorm {
     hail: Vec<Hail>,
 }
 
 impl HailStorm {
-    pub fn new(str: &str) -> HailStorm {
-        return HailStorm::from_str(str).expect("");
+    fn parse(input: &str) -> Self {
+        let hail = input.lines().map(Hail::parse).collect();
+
+        Self { hail }
     }
 
     fn get_collision_count(&self, min: f64, max: f64) -> usize {
@@ -48,20 +25,17 @@ impl HailStorm {
                     && p.y <= max
                 {
                     collisions += 1;
-                    //println!("intersects in bounds {:?}, {:?} @ {:?}", hail1, hail2, p);
                 }
             }
         }
-        return collisions;
+        collisions
     }
 
     fn get_magic_stone(&self) -> f64 {
-        // Find 3 non-linear stones and solve
         let h1 = self.hail[0].clone();
         let mut h2 = self.hail[0].clone();
         let mut h3 = self.hail[0].clone();
 
-        // Search from the start to find a stone that is not linear
         if let Some(stone) = self.hail[1..self.hail.len() - 1]
             .iter()
             .find(|stone| h1.velocity.not_linear(&stone.velocity))
@@ -69,8 +43,6 @@ impl HailStorm {
             h2 = stone.clone();
         }
 
-        // Search from the end to find a stone that is not linear
-        // with both existing stone
         for j in (1..self.hail.len()).rev() {
             if h1.velocity.not_linear(&self.hail[j].velocity)
                 && h2.velocity.not_linear(&self.hail[j].velocity)
@@ -82,7 +54,7 @@ impl HailStorm {
 
         let magic_rock = HailStorm::find_rock(&h1, &h2, &h3);
 
-        return (magic_rock.0.x + magic_rock.0.y + magic_rock.0.z) / magic_rock.1;
+        (magic_rock.0.x + magic_rock.0.y + magic_rock.0.z) / magic_rock.1
     }
 
     fn find_rock(h1: &Hail, h2: &Hail, h3: &Hail) -> (Point3D, f64) {
@@ -116,7 +88,7 @@ impl HailStorm {
         let s = ww.dot(&ww);
 
         let rock = HailStorm::lin(e, &w1, -f, &w2, g, &ww);
-        return (rock, s);
+        (rock, s)
     }
 
     fn lin(
@@ -130,22 +102,7 @@ impl HailStorm {
         let x = a_scale * a.x + b_scale * b.x + c_scale * c.x;
         let y = a_scale * a.y + b_scale * b.y + c_scale * c.y;
         let z = a_scale * a.z + b_scale * b.z + c_scale * c.z;
-        return Point3D { x, y, z };
-    }
-}
-
-#[derive(Debug)]
-struct HailStormError;
-
-impl FromStr for HailStorm {
-    type Err = HailStormError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let hail = s
-            .lines()
-            .map(|s| s.parse::<Hail>().expect(""))
-            .collect::<Vec<Hail>>();
-        return Ok(HailStorm { hail });
+        Point3D { x, y, z }
     }
 }
 
@@ -156,14 +113,22 @@ struct Hail {
 }
 
 impl Hail {
+    fn parse(input: &str) -> Self {
+        let (position, velocity) = input.split_once('@').expect("position @ velocity");
+
+        Self {
+            position: Point3D::parse(position),
+            velocity: Point3D::parse(velocity),
+        }
+    }
+
     fn find_plane(&self, other: &Hail) -> (Point3D, f64) {
         let p12 = self.position.sub(&other.position);
         let v12 = self.velocity.sub(&other.velocity);
         let vv = self.velocity.cross(&other.velocity);
-        return (p12.cross(&v12), p12.dot(&vv));
+        (p12.cross(&v12), p12.dot(&vv))
     }
 
-    // Get a point on the line at a given parameter t
     fn point_at_parameter(&self, t: f64) -> Point3D {
         Point3D {
             x: self.position.x + t * self.velocity.x,
@@ -172,13 +137,10 @@ impl Hail {
         }
     }
 
-    // Find the intersection point with another line
     fn find_intersection(&self, other: &Hail) -> Option<Point3D> {
-        // Solve for t values at the intersection point
         let det = self.velocity.x * other.velocity.y - self.velocity.y * other.velocity.x;
 
         if det.abs() < 1e-10 {
-            // Lines are parallel
             None
         } else {
             let t1 = ((other.position.x - self.position.x) * other.velocity.y
@@ -188,33 +150,12 @@ impl Hail {
                 - (other.position.y - self.position.y) * self.velocity.x)
                 / det;
 
-            // Check if the intersection point is within the line segments
             if t1 >= 0.0 && t2 >= 0.0 {
                 Some(self.point_at_parameter(t1))
             } else {
                 None
             }
         }
-    }
-}
-
-#[derive(Debug)]
-struct HailError;
-
-impl FromStr for Hail {
-    type Err = HailError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let [position_str, velocity_str] =
-            &s.split('@').map(String::from).collect::<Vec<String>>()[..]
-        else {
-            panic!()
-        };
-
-        return Ok(Hail {
-            position: position_str.parse::<Point3D>().expect(""),
-            velocity: velocity_str.parse::<Point3D>().expect(""),
-        });
     }
 }
 
@@ -226,73 +167,86 @@ struct Point3D {
 }
 
 impl Point3D {
+    fn parse(input: &str) -> Self {
+        let coords: Vec<&str> = input.split(',').collect();
+        assert_eq!(coords.len(), 3, "bad point {input:?}");
+
+        Self {
+            x: coords[0].trim().parse().unwrap(),
+            y: coords[1].trim().parse().unwrap(),
+            z: coords[2].trim().parse().unwrap(),
+        }
+    }
+
     fn cross(&self, other: &Point3D) -> Point3D {
-        return Point3D {
+        Point3D {
             x: self.y * other.z - self.z * other.y,
             y: self.z * other.x - self.x * other.z,
             z: self.x * other.y - self.y * other.x,
-        };
+        }
     }
 
     fn dot(&self, other: &Point3D) -> f64 {
-        return self.x * other.x + self.y * other.y + self.z * other.z;
+        self.x * other.x + self.y * other.y + self.z * other.z
     }
 
     fn sub(&self, other: &Point3D) -> Point3D {
-        return Point3D {
+        Point3D {
             x: self.x - other.x,
             y: self.y - other.y,
             z: self.z - other.z,
-        };
+        }
     }
 
     fn not_linear(&self, other: &Point3D) -> bool {
         let cross = self.cross(other);
-        return cross.x != 0.0 || cross.y != 0.0 || cross.z != 0.0;
+        cross.x != 0.0 || cross.y != 0.0 || cross.z != 0.0
     }
 }
 
-#[derive(Debug)]
-struct Point3DErr;
+fn part1(input: &str, min_bound: f64, max_bound: f64) -> usize {
+    HailStorm::parse(input).get_collision_count(min_bound, max_bound)
+}
 
-impl FromStr for Point3D {
-    type Err = Point3DErr;
+fn part2(input: &str) -> f64 {
+    HailStorm::parse(input).get_magic_stone()
+}
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let coords: Vec<&str> = s.split(',').collect();
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1, 7.0, 27.0));
+    println!(
+        "Part 1 test 2: {}",
+        part1(TEST_INPUT_2, 200000000000000.0, 400000000000000.0)
+    );
 
-        if coords.len() != 3 {
-            return Err(Point3DErr);
-        }
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
 
-        let x = coords[0].trim().parse().unwrap();
-        let y = coords[1].trim().parse().unwrap();
-        let z = coords[2].trim().parse().unwrap();
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-        Ok(Point3D { x, y, z })
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1, 7.0, 27.0), 2);
     }
-}
 
-#[test]
-pub fn part1_test1() {
-    let ans = part1("input/test1.txt", 7.0, 27.0);
-    assert_eq!(ans, 2);
-}
+    #[test]
+    fn test2_part1() {
+        assert_eq!(
+            part1(TEST_INPUT_2, 200000000000000.0, 400000000000000.0),
+            27732
+        );
+    }
 
-#[test]
-pub fn part1_test2() {
-    let ans = part1("input/test2.txt", 200000000000000.0, 400000000000000.0);
-    assert_eq!(ans, 27732);
-}
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 47.0);
+    }
 
-#[test]
-pub fn part2_test1() {
-    let ans = part2("input/test1.txt");
-    assert_eq!(ans, 47.0);
-}
-
-#[test]
-pub fn part2_test2() {
-    let ans = part2("input/test2.txt");
-    assert_eq!(ans, 641619849766168.0);
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 641619849766168.0);
+    }
 }

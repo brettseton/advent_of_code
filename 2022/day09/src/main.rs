@@ -1,31 +1,8 @@
 use std::collections::HashSet;
-use std::fmt;
-use std::str::FromStr;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 const TEST_INPUT_3: &str = include_str!("../input/test3.txt");
-
-#[derive(Debug)]
-enum RopeError {
-    InvalidDirection(String),
-    InvalidStepCount(String),
-    EmptyRope,
-    ParsingError(String),
-}
-
-impl fmt::Display for RopeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidDirection(s) => write!(f, "Invalid direction: {}", s),
-            Self::InvalidStepCount(s) => write!(f, "Invalid step count: {}", s),
-            Self::EmptyRope => write!(f, "Rope must have at least one knot"),
-            Self::ParsingError(s) => write!(f, "Failed to parse input: {}", s),
-        }
-    }
-}
-
-impl std::error::Error for RopeError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 struct Point {
@@ -70,16 +47,14 @@ enum Direction {
     Right,
 }
 
-impl FromStr for Direction {
-    type Err = RopeError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+impl Direction {
+    fn parse(s: &str) -> Self {
         match s {
-            "U" => Ok(Direction::Up),
-            "D" => Ok(Direction::Down),
-            "L" => Ok(Direction::Left),
-            "R" => Ok(Direction::Right),
-            _ => Err(RopeError::InvalidDirection(s.to_string())),
+            "U" => Direction::Up,
+            "D" => Direction::Down,
+            "L" => Direction::Left,
+            "R" => Direction::Right,
+            _ => panic!("Invalid direction: {s}"),
         }
     }
 }
@@ -90,24 +65,15 @@ struct Instruction {
     steps: usize,
 }
 
-impl FromStr for Instruction {
-    type Err = RopeError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let mut parts = s.split_whitespace();
-        let dir_str = parts
-            .next()
-            .ok_or_else(|| RopeError::ParsingError("Missing direction".into()))?;
-        let steps_str = parts
-            .next()
-            .ok_or_else(|| RopeError::ParsingError("Missing steps".into()))?;
-
-        let direction = dir_str.parse()?;
+impl Instruction {
+    fn parse(line: &str) -> Self {
+        let mut parts = line.split_whitespace();
+        let direction = Direction::parse(parts.next().expect("Missing direction"));
+        let steps_str = parts.next().expect("Missing steps");
         let steps = steps_str
             .parse()
-            .map_err(|_| RopeError::InvalidStepCount(steps_str.to_string()))?;
-
-        Ok(Instruction { direction, steps })
+            .unwrap_or_else(|_| panic!("Invalid step count: {steps_str}"));
+        Instruction { direction, steps }
     }
 }
 
@@ -136,10 +102,8 @@ impl<'a, S: FollowStrategy> Rope<'a, S> {
         }
     }
 
-    fn simulate(&mut self) -> Result<i32, RopeError> {
-        if self.knots.is_empty() {
-            return Err(RopeError::EmptyRope);
-        }
+    fn simulate(&mut self) -> i32 {
+        assert!(!self.knots.is_empty(), "Rope must have at least one knot");
 
         let mut visited = HashSet::new();
         let tail_idx = self.knots.len() - 1;
@@ -157,31 +121,34 @@ impl<'a, S: FollowStrategy> Rope<'a, S> {
             }
         }
 
-        Ok(visited.len() as i32)
+        visited.len() as i32
     }
 }
 
-fn parse_instructions(input: &str) -> Result<Vec<Instruction>, RopeError> {
-    input
-        .lines()
-        .filter(|line| !line.is_empty())
-        .map(|line| line.parse())
-        .collect()
-}
+struct Moves(Vec<Instruction>);
 
-fn solve(input: &str, num_knots: usize) -> Result<i32, RopeError> {
-    let instructions = parse_instructions(input)?;
-    Rope::new(num_knots)
-        .add_instructions(&instructions)
-        .simulate()
+impl Moves {
+    fn parse(input: &str) -> Self {
+        Self(
+            input
+                .lines()
+                .filter(|line| !line.is_empty())
+                .map(Instruction::parse)
+                .collect(),
+        )
+    }
+
+    fn tail_positions(&self, num_knots: usize) -> i32 {
+        Rope::new(num_knots).add_instructions(&self.0).simulate()
+    }
 }
 
 fn part1(input: &str) -> i32 {
-    solve(input, 2).unwrap_or(0)
+    Moves::parse(input).tail_positions(2)
 }
 
 fn part2(input: &str) -> i32 {
-    solve(input, 10).unwrap_or(0)
+    Moves::parse(input).tail_positions(10)
 }
 
 fn main() {

@@ -1,49 +1,20 @@
-use std::{
-    collections::{HashMap, HashSet},
-    ops::Add,
-};
+use std::collections::HashMap;
 
 const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
 const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
-const CHAMBER_WIDTH: i64 = 7;
-const INITIAL_X_OFFSET: i64 = 2;
-const INITIAL_Y_OFFSET: i64 = 4;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct Point {
-    x: i64,
-    y: i64,
-}
-
-impl Point {
-    const fn new(x: i64, y: i64) -> Self {
-        Point { x, y }
-    }
-}
-
-impl Add for Point {
-    type Output = Self;
-
-    fn add(self, other: Self) -> Self {
-        Self::new(self.x + other.x, self.y + other.y)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Direction {
     Left,
     Right,
 }
 
-impl TryFrom<char> for Direction {
-    type Error = String;
-
-    fn try_from(c: char) -> Result<Self, Self::Error> {
+impl Direction {
+    fn from_char(c: char) -> Option<Self> {
         match c {
-            '<' => Ok(Direction::Left),
-            '>' => Ok(Direction::Right),
-            _ => Err(format!("Invalid direction: {}", c)),
+            '<' => Some(Self::Left),
+            '>' => Some(Self::Right),
+            _ => None,
         }
     }
 }
@@ -57,50 +28,58 @@ enum RockType {
     Square,
 }
 
-const ROCKS: [RockType; 5] = [
-    RockType::HorizontalBar,
-    RockType::Plus,
-    RockType::L,
-    RockType::VerticalBar,
-    RockType::Square,
-];
-
 impl RockType {
-    fn coords(&self) -> &'static [Point] {
+    const ALL: [RockType; 5] = [
+        RockType::HorizontalBar,
+        RockType::Plus,
+        RockType::L,
+        RockType::VerticalBar,
+        RockType::Square,
+    ];
+
+    fn rows(self) -> &'static [u8] {
         match self {
-            RockType::HorizontalBar => &[
-                Point { x: 0, y: 0 },
-                Point { x: 1, y: 0 },
-                Point { x: 2, y: 0 },
-                Point { x: 3, y: 0 },
-            ],
-            RockType::Plus => &[
-                Point { x: 1, y: 0 },
-                Point { x: 0, y: 1 },
-                Point { x: 1, y: 1 },
-                Point { x: 2, y: 1 },
-                Point { x: 1, y: 2 },
-            ],
-            RockType::L => &[
-                Point { x: 0, y: 0 },
-                Point { x: 1, y: 0 },
-                Point { x: 2, y: 0 },
-                Point { x: 2, y: 1 },
-                Point { x: 2, y: 2 },
-            ],
-            RockType::VerticalBar => &[
-                Point { x: 0, y: 0 },
-                Point { x: 0, y: 1 },
-                Point { x: 0, y: 2 },
-                Point { x: 0, y: 3 },
-            ],
-            RockType::Square => &[
-                Point { x: 0, y: 0 },
-                Point { x: 1, y: 0 },
-                Point { x: 0, y: 1 },
-                Point { x: 1, y: 1 },
-            ],
+            RockType::HorizontalBar => &[0b1111],
+            RockType::Plus => &[0b010, 0b111, 0b010],
+            RockType::L => &[0b111, 0b100, 0b100],
+            RockType::VerticalBar => &[1, 1, 1, 1],
+            RockType::Square => &[0b11, 0b11],
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct FallingRock {
+    rows: [u8; 4],
+    height: usize,
+    bottom: usize,
+}
+
+impl FallingRock {
+    fn spawn(rock_type: RockType, bottom: usize) -> Self {
+        let shape = rock_type.rows();
+        let mut rows = [0; 4];
+        for (row, &bits) in rows.iter_mut().zip(shape) {
+            *row = bits << Chamber::SPAWN_COLUMN;
+        }
+        Self {
+            rows,
+            height: shape.len(),
+            bottom,
+        }
+    }
+
+    fn pushed(&self, direction: Direction) -> Option<[u8; 4]> {
+        let mut rows = self.rows;
+        for row in rows.iter_mut() {
+            match direction {
+                Direction::Left if *row & 1 != 0 => return None,
+                Direction::Right if *row & (1 << (Chamber::WIDTH - 1)) != 0 => return None,
+                Direction::Left => *row >>= 1,
+                Direction::Right => *row <<= 1,
+            }
+        }
+        Some(rows)
     }
 }
 
@@ -108,72 +87,110 @@ impl RockType {
 struct State {
     rock_type: RockType,
     jet_idx: usize,
-    relative_heights: [i64; CHAMBER_WIDTH as usize],
+    relative_heights: [usize; Chamber::WIDTH],
 }
 
 struct Chamber {
-    stopped_rocks: HashSet<Point>,
-    max_height: i64,
+    jets: Vec<Direction>,
+    rows: Vec<u8>,
+    column_tops: [usize; Chamber::WIDTH],
     jet_idx: usize,
-    history: HashMap<State, (i64, i64)>,
-    extra_height: i64,
+    history: HashMap<State, (usize, usize)>,
+    extra_height: usize,
 }
 
 impl Chamber {
-    fn new() -> Self {
+    const WIDTH: usize = 7;
+    const SPAWN_COLUMN: usize = 2;
+    const SPAWN_GAP: usize = 3;
+    const DEPTH_CAP: usize = 100;
+
+    fn parse(input: &str) -> Self {
+        let jets = input
+            .trim()
+            .chars()
+            .filter_map(Direction::from_char)
+            .collect();
         Self {
-            stopped_rocks: HashSet::new(),
-            max_height: 0,
+            jets,
+            rows: Vec::new(),
+            column_tops: [0; Self::WIDTH],
             jet_idx: 0,
             history: HashMap::new(),
             extra_height: 0,
         }
     }
 
-    fn is_colliding(&self, pos: Point, rock_coords: &[Point]) -> bool {
-        rock_coords.iter().any(|&delta| {
-            let p = pos + delta;
-            !(0..CHAMBER_WIDTH).contains(&p.x) || p.y <= 0 || self.stopped_rocks.contains(&p)
-        })
+    fn is_colliding(&self, rows: &[u8; 4], bottom: usize, height: usize) -> bool {
+        rows[..height]
+            .iter()
+            .zip(self.rows.iter().skip(bottom))
+            .any(|(&rock, &settled)| rock & settled != 0)
     }
 
-    fn simulate(&mut self, jets: &[Direction], num_rocks: i64) -> i64 {
+    fn state(&self, rock_type: RockType) -> State {
+        let max_height = self.rows.len();
+        let relative_heights = self
+            .column_tops
+            .map(|top| (max_height - top).min(Self::DEPTH_CAP));
+        State {
+            rock_type,
+            jet_idx: self.jet_idx,
+            relative_heights,
+        }
+    }
+
+    fn settle(&mut self, rock: &FallingRock) {
+        for (offset, &bits) in rock.rows[..rock.height].iter().enumerate() {
+            let y = rock.bottom + offset;
+            if y >= self.rows.len() {
+                self.rows.push(0);
+            }
+            self.rows[y] |= bits;
+            for (x, top) in self.column_tops.iter_mut().enumerate() {
+                if bits & (1 << x) != 0 {
+                    *top = (*top).max(y + 1);
+                }
+            }
+        }
+    }
+
+    fn drop_rock(&mut self, rock_type: RockType) {
+        let mut rock = FallingRock::spawn(rock_type, self.rows.len() + Self::SPAWN_GAP);
+        loop {
+            let jet = self.jets[self.jet_idx];
+            self.jet_idx = (self.jet_idx + 1) % self.jets.len();
+
+            if let Some(pushed) = rock.pushed(jet)
+                && !self.is_colliding(&pushed, rock.bottom, rock.height)
+            {
+                rock.rows = pushed;
+            }
+
+            if rock.bottom == 0 || self.is_colliding(&rock.rows, rock.bottom - 1, rock.height) {
+                self.settle(&rock);
+                return;
+            }
+            rock.bottom -= 1;
+        }
+    }
+
+    fn simulate(mut self, num_rocks: usize) -> usize {
         let mut i = 0;
         while i < num_rocks {
-            let rock_type = ROCKS[(i % 5) as usize];
-            let rock_coords = rock_type.coords();
+            let rock_type = RockType::ALL[i % RockType::ALL.len()];
 
             if self.extra_height == 0 {
-                let mut rel_h = [0i64; CHAMBER_WIDTH as usize];
-                for (x, h) in rel_h.iter_mut().enumerate() {
-                    let mut depth = 0;
-                    while depth < 100 {
-                        if self
-                            .stopped_rocks
-                            .contains(&Point::new(x as i64, self.max_height - depth))
-                        {
-                            break;
-                        }
-                        depth += 1;
-                    }
-                    *h = depth;
-                }
-
-                let state = State {
-                    rock_type,
-                    jet_idx: self.jet_idx,
-                    relative_heights: rel_h,
-                };
-
+                let state = self.state(rock_type);
                 if let Some(&(old_i, old_h)) = self.history.get(&state) {
                     let cycle_len = i - old_i;
-                    let cycle_h = self.max_height - old_h;
+                    let cycle_h = self.rows.len() - old_h;
                     let num_cycles = (num_rocks - i) / cycle_len;
 
                     self.extra_height = num_cycles * cycle_h;
                     i += num_cycles * cycle_len;
                 } else {
-                    self.history.insert(state, (i, self.max_height));
+                    self.history.insert(state, (i, self.rows.len()));
                 }
             }
 
@@ -181,56 +198,20 @@ impl Chamber {
                 break;
             }
 
-            let mut curr_pos = Point::new(INITIAL_X_OFFSET, self.max_height + INITIAL_Y_OFFSET);
-
-            loop {
-                let jet = jets[self.jet_idx];
-                self.jet_idx = (self.jet_idx + 1) % jets.len();
-
-                let next_x = match jet {
-                    Direction::Left => curr_pos.x - 1,
-                    Direction::Right => curr_pos.x + 1,
-                };
-
-                if !self.is_colliding(Point::new(next_x, curr_pos.y), rock_coords) {
-                    curr_pos.x = next_x;
-                }
-
-                let next_y = curr_pos.y - 1;
-                if self.is_colliding(Point::new(curr_pos.x, next_y), rock_coords) {
-                    for &delta in rock_coords {
-                        let p = curr_pos + delta;
-                        self.stopped_rocks.insert(p);
-                        self.max_height = self.max_height.max(p.y);
-                    }
-                    break;
-                } else {
-                    curr_pos.y = next_y;
-                }
-            }
+            self.drop_rock(rock_type);
             i += 1;
         }
 
-        self.max_height + self.extra_height
+        self.rows.len() + self.extra_height
     }
 }
 
-fn parse_input(input: &str) -> Vec<Direction> {
-    input
-        .trim()
-        .chars()
-        .filter_map(|c| Direction::try_from(c).ok())
-        .collect()
+fn part1(input: &str) -> usize {
+    Chamber::parse(input).simulate(2022)
 }
 
-fn part1(input: &str) -> i64 {
-    let jets = parse_input(input);
-    Chamber::new().simulate(&jets, 2022)
-}
-
-fn part2(input: &str) -> i64 {
-    let jets = parse_input(input);
-    Chamber::new().simulate(&jets, 1_000_000_000_000)
+fn part2(input: &str) -> usize {
+    Chamber::parse(input).simulate(1_000_000_000_000)
 }
 
 fn main() {

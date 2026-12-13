@@ -1,83 +1,8 @@
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::str::FromStr;
-use std::{fmt, fs};
 
-fn main() {
-    let ans = part1("input/test1.txt");
-    println!("part 1 test 1 answer: {}", ans);
-
-    let ans = part1("input/test2.txt");
-    println!("part 1 test 2 answer: {}", ans);
-
-    let ans = part2("input/test1.txt");
-    println!("part 2 test 1 answer: {}", ans);
-
-    let ans = part2("input/test2.txt");
-    println!("part 2 test 2 answer: {}", ans);
-}
-
-fn part1(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let mut game: Game<Hand> = Game::new(&input);
-    game.hands.sort_by(|a, b| a.cmp(b));
-
-    let sum = game
-        .hands
-        .iter()
-        .rev()
-        .enumerate()
-        .map(|(pos, e)| e.bet * (pos + 1))
-        .sum();
-    return sum;
-}
-
-fn part2(file_path: &str) -> usize {
-    let input = fs::read_to_string(file_path).expect("Unable to read the input file");
-    let mut game: Game<JHand> = Game::new(&input);
-    game.hands.sort_by(|a, b| a.cmp(b));
-
-    let sum = game
-        .hands
-        .iter()
-        .rev()
-        .enumerate()
-        .map(|(pos, e)| e.bet * (pos + 1))
-        .sum();
-    return sum;
-}
-
-#[derive(Debug)]
-struct Game<T> {
-    hands: Vec<T>,
-}
-
-impl<T: FromStr> Game<T>
-where
-    <T as FromStr>::Err: fmt::Debug,
-    T: fmt::Debug,
-{
-    pub fn new(str: &str) -> Game<T> {
-        return Game::<T>::from_str(str).expect("Ctor from string failed");
-    }
-}
-
-#[derive(Debug)]
-struct GameParseError;
-
-impl<T: FromStr> FromStr for Game<T>
-where
-    <T as FromStr>::Err: fmt::Debug,
-    T: fmt::Debug,
-{
-    type Err = GameParseError;
-
-    fn from_str(str: &str) -> Result<Self, Self::Err> {
-        let hands: Vec<T> = str.lines().map(|x| T::from_str(x).expect("")).collect();
-
-        return Ok(Game { hands });
-    }
-}
+const TEST_INPUT_1: &str = include_str!("../input/test1.txt");
+const TEST_INPUT_2: &str = include_str!("../input/test2.txt");
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum HandType {
@@ -90,159 +15,53 @@ enum HandType {
     HighCard,
 }
 
-#[derive(Debug)]
-struct Hand {
-    hand: String,
-    hand_type: HandType,
-    bet: usize,
-}
-
-#[derive(Debug)]
-struct HandParseError;
-
-impl Hand {
-    pub fn cmp(&self, other: &Hand) -> Ordering {
-        let hand_type_cmp = self.hand_type.cmp(&other.hand_type);
-
-        if hand_type_cmp != Ordering::Equal {
-            return hand_type_cmp;
-        }
-
-        for (a, b) in self.hand.chars().zip(other.hand.chars()) {
-            let card_cmp = Hand::card_cmp(&a, &b);
-            if card_cmp != Ordering::Equal {
-                return card_cmp;
-            }
-        }
-
-        return Ordering::Equal;
-    }
-
-    fn card_cmp(a: &char, b: &char) -> Ordering {
-        const RANK: &str = "AKQJT98765432";
-        let a_index = RANK.find(*a);
-        let b_index = RANK.find(*b);
-        return a_index.cmp(&b_index);
-    }
-
-    pub fn get_hand_type(str: &str) -> HandType {
-        let mut char_counts = HashMap::new();
-
-        for c in str.chars() {
-            let count = char_counts.entry(c).or_insert(0);
-            *count += 1;
-        }
-
-        return match char_counts.len() {
-            1 => HandType::FiveOfAKind,
+impl HandType {
+    fn from_counts(char_counts: &HashMap<char, usize>) -> Self {
+        match char_counts.len() {
+            1 => Self::FiveOfAKind,
             2 => {
                 if let Some(4) = char_counts.values().max() {
-                    HandType::FourOfAKind
+                    Self::FourOfAKind
                 } else {
-                    HandType::FullHouse
+                    Self::FullHouse
                 }
             }
             3 => {
                 if let Some(3) = char_counts.values().max() {
-                    HandType::ThreeOfAKind
+                    Self::ThreeOfAKind
                 } else {
-                    HandType::TwoPair
+                    Self::TwoPair
                 }
             }
-            4 => HandType::OnePair,
-            5 => HandType::HighCard,
-            _ => HandType::HighCard,
-        };
-    }
-}
-
-impl FromStr for Hand {
-    type Err = HandParseError;
-
-    fn from_str(str: &str) -> Result<Self, Self::Err> {
-        if let [hand, bet_str] = &str
-            .split_whitespace()
-            .map(String::from)
-            .collect::<Vec<String>>()[..]
-        {
-            let hand_type = Hand::get_hand_type(hand);
-            return Ok(Hand {
-                hand: hand.to_string(),
-                hand_type,
-                bet: bet_str.parse::<usize>().expect("no bet?"),
-            });
-        } else {
-            return Err(HandParseError);
+            4 => Self::OnePair,
+            _ => Self::HighCard,
         }
     }
 }
 
-#[derive(Debug)]
-struct JHand {
-    hand: String,
-    hand_type: HandType,
-    bet: usize,
+#[derive(Clone, Copy)]
+enum Rules {
+    Standard,
+    Jokers,
 }
 
-impl FromStr for JHand {
-    type Err = HandParseError;
-
-    fn from_str(str: &str) -> Result<Self, Self::Err> {
-        if let [hand, bet_str] = &str
-            .split_whitespace()
-            .map(String::from)
-            .collect::<Vec<String>>()[..]
-        {
-            let hand_type = JHand::get_hand_type(hand);
-            return Ok(JHand {
-                hand: hand.to_string(),
-                hand_type,
-                bet: bet_str.parse::<usize>().expect("no bet?"),
-            });
-        } else {
-            return Err(HandParseError);
+impl Rules {
+    fn card_rank(self) -> &'static str {
+        match self {
+            Self::Standard => "AKQJT98765432",
+            Self::Jokers => "AKQT98765432J",
         }
     }
-}
 
-impl JHand {
-    pub fn cmp(&self, other: &JHand) -> Ordering {
-        let hand_type_cmp = self.hand_type.cmp(&other.hand_type);
-
-        if hand_type_cmp != Ordering::Equal {
-            return hand_type_cmp;
-        }
-
-        for (a, b) in self.hand.chars().zip(other.hand.chars()) {
-            let card_cmp = JHand::card_cmp(&a, &b);
-            if card_cmp != Ordering::Equal {
-                return card_cmp;
-            }
-        }
-
-        return Ordering::Equal;
-    }
-
-    fn card_cmp(a: &char, b: &char) -> Ordering {
-        const RANK: &str = "AKQT98765432J";
-        let a_index = RANK.find(*a);
-        let b_index = RANK.find(*b);
-        return a_index.cmp(&b_index);
-    }
-
-    pub fn get_hand_type(str: &str) -> HandType {
+    fn hand_type(self, cards: &str) -> HandType {
         let mut char_counts = HashMap::new();
 
-        for c in str.chars() {
-            char_counts
-                .entry(c)
-                .and_modify(|count| *count += 1)
-                .or_insert(1);
+        for c in cards.chars() {
+            *char_counts.entry(c).or_insert(0) += 1;
         }
 
-        // Give the jokers to the highest current count
-        // and remove it from the set
-        if let Some(&joker_count) = char_counts.get(&'J')
+        if let Self::Jokers = self
+            && let Some(&joker_count) = char_counts.get(&'J')
             && char_counts.len() > 1
         {
             let (largest_key, _largest_value) = char_counts
@@ -260,49 +79,112 @@ impl JHand {
             char_counts.remove(&'J');
         }
 
-        return match char_counts.len() {
-            1 => HandType::FiveOfAKind,
-            2 => {
-                if let Some(4) = char_counts.values().max() {
-                    HandType::FourOfAKind
-                } else {
-                    HandType::FullHouse
-                }
-            }
-            3 => {
-                if let Some(3) = char_counts.values().max() {
-                    HandType::ThreeOfAKind
-                } else {
-                    HandType::TwoPair
-                }
-            }
-            4 => HandType::OnePair,
-            5 => HandType::HighCard,
-            _ => HandType::HighCard,
-        };
+        HandType::from_counts(&char_counts)
     }
 }
 
-#[test]
-fn part1_test1() {
-    let result = part1("input/test1.txt");
-    assert_eq!(result, 6440);
+struct Hand {
+    cards: String,
+    hand_type: HandType,
+    bet: usize,
+    rules: Rules,
 }
 
-#[test]
-fn part1_test2() {
-    let result = part1("input/test2.txt");
-    assert_eq!(result, 249390788);
+impl Hand {
+    fn parse(line: &str, rules: Rules) -> Self {
+        let mut fields = line.split_whitespace();
+        let cards = fields.next().expect("no hand?");
+        let bet = fields.next().expect("no bet?").parse().expect("no bet?");
+        Self {
+            cards: cards.to_string(),
+            hand_type: rules.hand_type(cards),
+            bet,
+            rules,
+        }
+    }
+
+    fn cmp(&self, other: &Self) -> Ordering {
+        let hand_type_cmp = self.hand_type.cmp(&other.hand_type);
+
+        if hand_type_cmp != Ordering::Equal {
+            return hand_type_cmp;
+        }
+
+        for (a, b) in self.cards.chars().zip(other.cards.chars()) {
+            let card_cmp = self.card_cmp(a, b);
+            if card_cmp != Ordering::Equal {
+                return card_cmp;
+            }
+        }
+
+        Ordering::Equal
+    }
+
+    fn card_cmp(&self, a: char, b: char) -> Ordering {
+        let rank = self.rules.card_rank();
+        rank.find(a).cmp(&rank.find(b))
+    }
 }
 
-#[test]
-fn part2_test1() {
-    let result = part2("input/test1.txt");
-    assert_eq!(result, 5905);
+struct Game {
+    hands: Vec<Hand>,
 }
 
-#[test]
-fn part2_test2() {
-    let result = part2("input/test2.txt");
-    assert_eq!(result, 248750248);
+impl Game {
+    fn parse(input: &str, rules: Rules) -> Self {
+        Self {
+            hands: input.lines().map(|line| Hand::parse(line, rules)).collect(),
+        }
+    }
+
+    fn total_winnings(mut self) -> usize {
+        self.hands.sort_by(|a, b| a.cmp(b));
+        self.hands
+            .iter()
+            .rev()
+            .enumerate()
+            .map(|(pos, e)| e.bet * (pos + 1))
+            .sum()
+    }
+}
+
+fn part1(input: &str) -> usize {
+    Game::parse(input, Rules::Standard).total_winnings()
+}
+
+fn part2(input: &str) -> usize {
+    Game::parse(input, Rules::Jokers).total_winnings()
+}
+
+fn main() {
+    println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
+    println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
+
+    println!("Part 2 test 1: {}", part2(TEST_INPUT_1));
+    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test1_part1() {
+        assert_eq!(part1(TEST_INPUT_1), 6440);
+    }
+
+    #[test]
+    fn test2_part1() {
+        assert_eq!(part1(TEST_INPUT_2), 249390788);
+    }
+
+    #[test]
+    fn test1_part2() {
+        assert_eq!(part2(TEST_INPUT_1), 5905);
+    }
+
+    #[test]
+    fn test2_part2() {
+        assert_eq!(part2(TEST_INPUT_2), 248750248);
+    }
 }
