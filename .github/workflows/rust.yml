@@ -20,7 +20,7 @@ jobs:
       run:
         working-directory: ${{ matrix.year }}
     steps:
-      - uses: actions/checkout@v4.1.1
+      - uses: actions/checkout@v7.0.1
       - name: Format
         run: cargo fmt --check
       - name: Lint
