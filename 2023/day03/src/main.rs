@@ -19,7 +19,11 @@ impl Schematic {
         let stride = width + 2;
         let mut padded = vec![b'.'; stride * (height + 2)];
         for (y, line) in input.lines().enumerate() {
-            assert_eq!(line.len(), width);
+            assert_eq!(
+                line.len(),
+                width,
+                "row {y} has the same width as the first row"
+            );
             let start = (y + 1) * stride + 1;
             padded[start..start + width].copy_from_slice(line.as_bytes());
         }

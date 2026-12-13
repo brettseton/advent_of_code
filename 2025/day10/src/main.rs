@@ -43,8 +43,17 @@ impl Machine {
                     .collect();
             }
         }
-        assert!(diagram.len() <= MAX_ROWS && joltages.len() <= MAX_ROWS);
-        assert!(buttons.len() <= 64);
+        assert!(
+            diagram.len() <= MAX_ROWS && joltages.len() <= MAX_ROWS,
+            "{} lights and {} joltages exceed {MAX_ROWS} rows",
+            diagram.len(),
+            joltages.len()
+        );
+        assert!(
+            buttons.len() <= 64,
+            "{} buttons exceed the 64-bit press mask",
+            buttons.len()
+        );
         Self {
             lights,
             buttons,
@@ -197,7 +206,11 @@ impl<'a> JoltageSearch<'a> {
             bits &= bits - 1;
         }
         for joltage in &mut remaining {
-            assert_eq!(*joltage % 2, 0);
+            assert_eq!(
+                *joltage % 2,
+                0,
+                "joltage {joltage} is even after matching the parity"
+            );
             *joltage /= 2;
         }
         Some(remaining)

@@ -117,7 +117,10 @@ impl MonkeySimulation {
             .map(str::parse::<Monkey>)
             .collect::<Result<Vec<_>, _>>()?;
         let common_multiple: u64 = monkeys.iter().map(|m| m.test_divisor).product();
-        assert!(common_multiple < 1 << 32);
+        assert!(
+            common_multiple < 1 << 32,
+            "divisor product {common_multiple} must fit in 32 bits so worry levels cannot overflow"
+        );
         Ok(Self {
             monkeys,
             common_multiple,
@@ -183,7 +186,7 @@ impl MonkeySimulation {
             .iter()
             .filter(|&&a| a)
             .count();
-        assert!(cycle_rounds > 0);
+        assert!(cycle_rounds > 0, "the item cycle has at least one round");
         let remaining = rounds - prefix_rounds;
         let full_cycles = (remaining - 1) / cycle_rounds;
         let mut leftover = remaining - full_cycles * cycle_rounds;

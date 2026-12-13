@@ -25,7 +25,7 @@ impl Direction {
             Some('R' | '0') => Direction::East,
             Some('D' | '1') => Direction::South,
             Some('L' | '2') => Direction::West,
-            _ => panic!(),
+            other => panic!("direction {other:?} is one of U, R, D, L or 0 to 3"),
         }
     }
 }

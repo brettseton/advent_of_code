@@ -42,12 +42,15 @@ struct Platform {
 impl Platform {
     fn parse(input: &str) -> Self {
         let width = input.lines().next().expect("first row").len();
-        assert!(width <= u128::BITS as usize);
+        assert!(
+            width <= u128::BITS as usize,
+            "platform width {width} must fit in a u128 row"
+        );
 
         let mut cubes = Vec::new();
         let mut rocks = Vec::new();
         for line in input.lines() {
-            assert_eq!(line.len(), width);
+            assert_eq!(line.len(), width, "every row has the same width");
             let mut cube_row = 0u128;
             let mut rock_row = 0u128;
             for (x, c) in line.bytes().enumerate() {

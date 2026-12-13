@@ -87,7 +87,11 @@ impl StoneGraph {
 
     fn total_after(roots: &[u64], blinks: usize) -> u64 {
         let mut graph = Self::new(roots);
-        assert_eq!(graph.ids.len(), graph.successors.len());
+        assert_eq!(
+            graph.ids.len(),
+            graph.successors.len(),
+            "every stone id has a successor entry"
+        );
         for _ in 0..blinks {
             graph.step();
         }

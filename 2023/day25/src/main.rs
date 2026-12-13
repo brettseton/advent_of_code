@@ -23,7 +23,10 @@ impl WireDiagram {
 
     fn name_key(name: &str) -> usize {
         let bytes = name.as_bytes();
-        assert!(bytes.len() == 3 && bytes.iter().all(u8::is_ascii_lowercase));
+        assert!(
+            bytes.len() == 3 && bytes.iter().all(u8::is_ascii_lowercase),
+            "component name {name:?} is three lowercase letters"
+        );
         bytes
             .iter()
             .fold(0, |key, byte| key * 26 + usize::from(byte - b'a'))

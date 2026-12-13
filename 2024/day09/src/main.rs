@@ -28,7 +28,11 @@ impl DiskMap {
         let mut gaps = Vec::new();
         let mut start = 0;
         for (index, byte) in input.trim().bytes().enumerate() {
-            assert!(byte.is_ascii_digit());
+            assert!(
+                byte.is_ascii_digit(),
+                "disk map byte {index} is a digit, got {:?}",
+                char::from(byte)
+            );
             let extent = Extent {
                 start,
                 length: (byte - b'0') as usize,

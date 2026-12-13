@@ -24,7 +24,11 @@ impl BlizzardBasin {
         let lines: Vec<&str> = input.trim().lines().collect();
         let height = lines.len() - 2;
         let width = lines[0].len() - 2;
-        assert!(width < Row::BITS as usize);
+        assert!(
+            width < Row::BITS as usize,
+            "valley width {width} must fit in a {}-bit row",
+            Row::BITS
+        );
 
         let mut right = vec![0; height];
         let mut left = vec![0; height];
@@ -111,7 +115,7 @@ impl BlizzardBasin {
             assert!(next.iter().any(|&r| r != 0), "no path");
             std::mem::swap(&mut frontier, &mut next);
         }
-        unreachable!()
+        unreachable!("the time loop only ends by reaching the goal")
     }
 }
 

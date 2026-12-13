@@ -35,7 +35,7 @@ impl Snafu {
                 2 => ('2', 0),
                 3 => ('=', 1),
                 4 => ('-', 1),
-                _ => unreachable!(),
+                _ => unreachable!("n % 5 is in 0..5"),
             };
             res.push(digit);
             n = n / 5 + carry;

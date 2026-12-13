@@ -94,11 +94,18 @@ impl Contraption {
     fn parse(input: &str) -> Self {
         let width = input.lines().next().expect("first line").len();
         let height = input.lines().count();
-        assert!(width <= MAX_SIDE && height <= MAX_SIDE);
+        assert!(
+            width <= MAX_SIDE && height <= MAX_SIDE,
+            "grid {width}x{height} exceeds {MAX_SIDE}x{MAX_SIDE}"
+        );
         let stride = width + 2;
         let mut padded = vec![Cell::Wall; stride * (height + 2)];
         for (y, line) in input.lines().enumerate() {
-            assert_eq!(line.len(), width);
+            assert_eq!(
+                line.len(),
+                width,
+                "row {y} has the same width as the first row"
+            );
             for (x, byte) in line.bytes().enumerate() {
                 padded[(y + 1) * stride + x + 1] = Cell::from_byte(byte);
             }

@@ -25,7 +25,11 @@ impl Garden {
         let mut open = vec![false; stride * (height + 1)];
         let mut start = None;
         for (y, line) in input.lines().enumerate() {
-            assert_eq!(line.len(), width);
+            assert_eq!(
+                line.len(),
+                width,
+                "row {y} has the same width as the first row"
+            );
             for (x, tile) in line.bytes().enumerate() {
                 open[y * stride + x] = tile != b'#';
                 if tile == b'S' {

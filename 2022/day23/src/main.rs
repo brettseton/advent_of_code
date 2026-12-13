@@ -160,8 +160,20 @@ impl Solver {
         if row_has_elf(self, self.last_row + 1) {
             self.last_row += 1;
         }
-        assert!(self.first_row > 1 && self.last_row + 2 < self.height);
-        assert!(self.first_word > 1 && self.last_word + 2 < self.words);
+        assert!(
+            self.first_row > 1 && self.last_row + 2 < self.height,
+            "elves reached the row margin: rows {}..={} of {}",
+            self.first_row,
+            self.last_row,
+            self.height
+        );
+        assert!(
+            self.first_word > 1 && self.last_word + 2 < self.words,
+            "elves reached the column margin: words {}..={} of {}",
+            self.first_word,
+            self.last_word,
+            self.words
+        );
     }
 
     fn simulate_round(&mut self, round: usize) -> bool {

@@ -43,7 +43,12 @@ impl Boxes {
             .filter(|line| !line.is_empty())
             .map(Point::parse)
             .collect();
-        assert!(points.len() <= 1 << Self::INDEX_BITS);
+        assert!(
+            points.len() <= 1 << Self::INDEX_BITS,
+            "{} boxes exceed the {}-bit index",
+            points.len(),
+            Self::INDEX_BITS
+        );
         Boxes { points }
     }
 
@@ -61,7 +66,11 @@ impl Boxes {
         for i in 0..n {
             for j in (i + 1)..n {
                 let dist = self.points[i].distance_squared(&self.points[j]);
-                assert!(dist < 1 << Self::DISTANCE_BITS);
+                assert!(
+                    dist < 1 << Self::DISTANCE_BITS,
+                    "squared distance {dist} exceeds {} bits",
+                    Self::DISTANCE_BITS
+                );
                 keys.push(
                     (dist << (2 * Self::INDEX_BITS)) | ((i as u64) << Self::INDEX_BITS) | j as u64,
                 );

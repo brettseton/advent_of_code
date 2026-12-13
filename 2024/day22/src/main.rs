@@ -79,7 +79,12 @@ impl PriceBatch {
     const LANES: usize = 8;
 
     fn fill(starts: &[u32]) -> Self {
-        assert!(starts.len() <= Self::LANES);
+        assert!(
+            starts.len() <= Self::LANES,
+            "{} buyers exceed the {} SIMD lanes",
+            starts.len(),
+            Self::LANES
+        );
         let mut secrets = [0u32; Self::LANES];
         for (secret, &start) in secrets.iter_mut().zip(starts) {
             *secret = start & MASK;
@@ -133,7 +138,11 @@ impl Buyers {
     }
 
     fn best_sequence_total(&self) -> i32 {
-        assert!(self.0.len() * 9 < u16::MAX as usize);
+        assert!(
+            self.0.len() * 9 < u16::MAX as usize,
+            "{} buyers could overflow a u16 banana total",
+            self.0.len()
+        );
         let mut cells = vec![
             Cell {
                 total: 0,

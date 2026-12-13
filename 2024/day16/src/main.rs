@@ -68,7 +68,11 @@ impl Maze {
         let mut end = None;
 
         for (y, line) in lines.iter().enumerate() {
-            assert_eq!(line.len(), width);
+            assert_eq!(
+                line.len(),
+                width,
+                "row {y} has the same width as the first row"
+            );
             for (x, &byte) in line.iter().enumerate() {
                 let index = y * width + x;
                 open[index] = byte != b'#';

@@ -53,7 +53,11 @@ impl Room {
             width: width.parse().expect("width is an integer"),
             height: height.parse().expect("height is an integer"),
         };
-        assert!(room.width <= 128);
+        assert!(
+            room.width <= 128,
+            "room width {} must fit in a u128 row",
+            room.width
+        );
         room
     }
 

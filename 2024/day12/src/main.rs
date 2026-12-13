@@ -53,7 +53,10 @@ impl Garden {
     fn parse(input: &str) -> Self {
         let rows: Vec<&[u8]> = input.lines().map(str::as_bytes).collect();
         let width = rows[0].len();
-        assert!(rows.iter().all(|row| row.len() == width));
+        assert!(
+            rows.iter().all(|row| row.len() == width),
+            "every row has width {width}"
+        );
         let stride = width + 2;
         let mut plants = vec![Self::BORDER; stride * (rows.len() + 2)];
         for (y, row) in rows.iter().enumerate() {

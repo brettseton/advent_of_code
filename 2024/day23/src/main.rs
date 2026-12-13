@@ -68,7 +68,10 @@ impl Graph {
 
         for line in input.lines() {
             let bytes = line.as_bytes();
-            assert!(bytes.len() == 5 && bytes[2] == b'-');
+            assert!(
+                bytes.len() == 5 && bytes[2] == b'-',
+                "connection {line:?} has the form 'ab-cd'"
+            );
             let a = Self::node_id(&bytes[0..2]);
             let b = Self::node_id(&bytes[3..5]);
             neighbours[a].insert(b);
@@ -84,7 +87,11 @@ impl Graph {
     }
 
     fn node_id(name: &[u8]) -> usize {
-        assert!(name.iter().all(u8::is_ascii_lowercase));
+        assert!(
+            name.iter().all(u8::is_ascii_lowercase),
+            "computer name {:?} is lowercase letters",
+            String::from_utf8_lossy(name)
+        );
         (name[0] - b'a') as usize * LETTERS + (name[1] - b'a') as usize
     }
 

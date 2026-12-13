@@ -44,7 +44,10 @@ impl ConditionRecord {
             }
             springs.extend_from_slice(springs_str.as_bytes());
         }
-        assert!(springs.iter().all(|c| matches!(c, b'.' | b'#' | b'?')));
+        assert!(
+            springs.iter().all(|c| matches!(c, b'.' | b'#' | b'?')),
+            "springs are only '.', '#' or '?': {springs_str:?}"
+        );
 
         Self {
             springs,

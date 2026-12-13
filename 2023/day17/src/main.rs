@@ -100,7 +100,7 @@ impl HeatMap {
             buckets[heat % HeatMap::BUCKETS] = bucket;
         }
 
-        unreachable!();
+        unreachable!("the bottom-right block is always reachable");
     }
 }
 

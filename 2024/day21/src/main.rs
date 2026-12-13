@@ -45,7 +45,7 @@ impl Keys {
             '8' => Key8,
             '9' => Key9,
             'A' => KeyA,
-            _ => unreachable!(),
+            _ => unreachable!("keypad key {c:?} is a digit or 'A'"),
         }
     }
 }
