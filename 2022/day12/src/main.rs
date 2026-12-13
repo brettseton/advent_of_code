@@ -117,7 +117,7 @@ impl FromStr for HeightMap {
 }
 
 impl HeightMap {
-    fn neighbors(&self, pos: Pos) -> impl Iterator<Item = Pos> + '_ {
+    fn neighbors(&self, pos: Pos) -> impl Iterator<Item = Pos> {
         let x = pos.x as i32;
         let y = pos.y as i32;
 

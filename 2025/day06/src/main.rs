@@ -47,11 +47,7 @@ impl NumberParser for ColumnParser {
                     .iter()
                     .filter_map(|row| row.get(x).filter(|c| c.is_ascii_digit()))
                     .collect();
-                if s.is_empty() {
-                    None
-                } else {
-                    s.parse().ok()
-                }
+                if s.is_empty() { None } else { s.parse().ok() }
             })
             .collect()
     }

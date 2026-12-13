@@ -60,11 +60,7 @@ impl Ratio {
     }
 
     fn gcd(a: i64, b: i64) -> i64 {
-        if b == 0 {
-            a
-        } else {
-            Self::gcd(b, a % b)
-        }
+        if b == 0 { a } else { Self::gcd(b, a % b) }
     }
 
     fn product(a: i64, b: i64) -> i64 {

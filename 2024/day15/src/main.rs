@@ -172,7 +172,7 @@ impl Warehouse {
                     return Some(Position {
                         x: curr_col,
                         y: curr_row,
-                    })
+                    });
                 }
                 _ => {}
             }

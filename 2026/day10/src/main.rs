@@ -203,7 +203,7 @@ struct Region {
 }
 
 impl Region {
-    fn parse_all(input: &str) -> impl Iterator<Item = Self> + '_ {
+    fn parse_all(input: &str) -> impl Iterator<Item = Self> {
         input
             .split("\n\n")
             .map(|region| Self::parse(region.trim_end_matches('\n')))

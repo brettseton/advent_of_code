@@ -33,12 +33,12 @@ impl<'a> DigitSequence<'a> {
         for &digit in self.digits {
             // Maintain decreasing monotonic stack property where possible
             while to_remove > 0 {
-                if let Some(&top) = stack.last() {
-                    if digit > top {
-                        stack.pop();
-                        to_remove -= 1;
-                        continue;
-                    }
+                if let Some(&top) = stack.last()
+                    && digit > top
+                {
+                    stack.pop();
+                    to_remove -= 1;
+                    continue;
                 }
                 break;
             }

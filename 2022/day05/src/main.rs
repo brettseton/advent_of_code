@@ -106,10 +106,10 @@ impl Ship {
         for line in lines.iter().rev().skip(1) {
             for (i, stack) in stacks.iter_mut().enumerate() {
                 let char_idx = 1 + i * 4;
-                if let Some(c) = line.chars().nth(char_idx) {
-                    if c.is_alphabetic() {
-                        stack.push(c);
-                    }
+                if let Some(c) = line.chars().nth(char_idx)
+                    && c.is_alphabetic()
+                {
+                    stack.push(c);
                 }
             }
         }

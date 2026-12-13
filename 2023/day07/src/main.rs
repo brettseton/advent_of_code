@@ -242,22 +242,22 @@ impl JHand {
 
         // Give the jokers to the highest current count
         // and remove it from the set
-        if let Some(&joker_count) = char_counts.get(&'J') {
-            if char_counts.len() > 1 {
-                let (largest_key, _largest_value) = char_counts
-                    .iter()
-                    .filter(|(k, _)| *k != &'J')
-                    .max_by_key(|(_, &v)| v)
-                    .map(|(k, &v)| (*k, v))
-                    .unwrap_or(('J', 0));
+        if let Some(&joker_count) = char_counts.get(&'J')
+            && char_counts.len() > 1
+        {
+            let (largest_key, _largest_value) = char_counts
+                .iter()
+                .filter(|(k, _)| *k != &'J')
+                .max_by_key(|&(_, &v)| v)
+                .map(|(k, &v)| (*k, v))
+                .unwrap_or(('J', 0));
 
-                char_counts
-                    .entry(largest_key)
-                    .and_modify(|count| *count += joker_count)
-                    .or_insert(joker_count);
+            char_counts
+                .entry(largest_key)
+                .and_modify(|count| *count += joker_count)
+                .or_insert(joker_count);
 
-                char_counts.remove(&'J');
-            }
+            char_counts.remove(&'J');
         }
 
         return match char_counts.len() {

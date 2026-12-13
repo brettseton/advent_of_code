@@ -212,7 +212,7 @@ impl Plan<'_> {
         }))
     }
 
-    fn linked_doors(&self, door: Door) -> impl Iterator<Item = Door> + '_ {
+    fn linked_doors(&self, door: Door) -> impl Iterator<Item = Door> {
         let (block, side) = (door.block(), door.side());
         let inside = Side::ALL
             .into_iter()

@@ -199,10 +199,10 @@ impl GF2Solver {
             if !pivot {
                 let mut v = 1 << f;
                 for i in 0..num_rows {
-                    if let Some(p) = pivots[i] {
-                        if is_bit_set(r_rows[i], f) {
-                            v |= 1 << p;
-                        }
+                    if let Some(p) = pivots[i]
+                        && is_bit_set(r_rows[i], f)
+                    {
+                        v |= 1 << p;
                     }
                 }
                 kernel_basis.push(v);
@@ -262,10 +262,10 @@ impl GF2Solver {
     fn find_particular_solution(&self, b_prime: u64) -> u64 {
         let mut x_p = 0u64;
         for (i, &pivot) in self.pivots.iter().enumerate() {
-            if let Some(p) = pivot {
-                if is_bit_set(b_prime, i) {
-                    x_p |= 1 << p;
-                }
+            if let Some(p) = pivot
+                && is_bit_set(b_prime, i)
+            {
+                x_p |= 1 << p;
             }
         }
         x_p
@@ -339,10 +339,10 @@ impl LinearSolver {
             .clone();
 
         let found = solver.for_each_solution(target_parity, |mask| {
-            if let Some(cost) = self.evaluate_solution(mask, joltages) {
-                if cost < min_total {
-                    min_total = cost;
-                }
+            if let Some(cost) = self.evaluate_solution(mask, joltages)
+                && cost < min_total
+            {
+                min_total = cost;
             }
         });
 

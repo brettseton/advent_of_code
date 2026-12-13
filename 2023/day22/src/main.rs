@@ -136,11 +136,11 @@ impl BrickStack {
             let new_top_h = max_h + height;
             for y in y_range {
                 for x in x_range.clone() {
-                    if let (h, Some(prev_idx)) = height_map[y][x] {
-                        if h == max_h {
-                            supported_by[i].insert(prev_idx);
-                            supports[prev_idx].insert(i);
-                        }
+                    if let (h, Some(prev_idx)) = height_map[y][x]
+                        && h == max_h
+                    {
+                        supported_by[i].insert(prev_idx);
+                        supports[prev_idx].insert(i);
                     }
                     height_map[y][x] = (new_top_h, Some(i));
                 }

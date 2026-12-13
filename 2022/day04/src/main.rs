@@ -137,7 +137,7 @@ fn part2(input: &str) -> usize {
 
 fn parse_pairs(
     input: &str,
-) -> Result<impl Iterator<Item = (Range, Range)> + '_, Box<dyn std::error::Error>> {
+) -> Result<impl Iterator<Item = (Range, Range)>, Box<dyn std::error::Error>> {
     let mut results = Vec::new();
     for line in input.lines().filter(|l| !l.is_empty()) {
         let (r1_s, r2_s) = line

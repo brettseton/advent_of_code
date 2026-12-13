@@ -238,7 +238,7 @@ impl<'a> Wiring<'a> {
             board.traces.len()
         ];
         let mut pending = Vec::new();
-        for (cell, _) in board.traces.iter().enumerate().filter(|(_, &trace)| trace) {
+        for (cell, _) in board.traces.iter().enumerate().filter(|&(_, &trace)| trace) {
             sides[cell].off = Direction::ALL
                 .into_iter()
                 .filter(|&direction| !board.traces[board.neighbour(cell, direction)])
@@ -271,10 +271,10 @@ impl<'a> Wiring<'a> {
             (Some(paths), Wire::Connected) => paths.link(cell, next),
             (Some(_), Wire::Cut) | (None, _) => None,
         };
-        if let Some((a, b)) = ends {
-            if let Some(direction) = self.board.direction_between(a, b) {
-                self.set(a, direction, Wire::Cut);
-            }
+        if let Some((a, b)) = ends
+            && let Some(direction) = self.board.direction_between(a, b)
+        {
+            self.set(a, direction, Wire::Cut);
         }
     }
 

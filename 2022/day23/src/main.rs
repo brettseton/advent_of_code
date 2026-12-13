@@ -147,17 +147,17 @@ impl Solver {
     fn apply_moves(&mut self) -> bool {
         let mut moved = false;
         for (idx, (ox, oy)) in self.elves.iter_mut().enumerate() {
-            if let Some(tidx) = self.elf_proposals[idx] {
-                if self.proposals_grid[tidx] == ProposalState::Source(idx as u32) {
-                    // Update grid
-                    self.grid[*oy as usize * GRID_SIZE + *ox as usize] = 0;
-                    self.grid[tidx] = 1;
+            if let Some(tidx) = self.elf_proposals[idx]
+                && self.proposals_grid[tidx] == ProposalState::Source(idx as u32)
+            {
+                // Update grid
+                self.grid[*oy as usize * GRID_SIZE + *ox as usize] = 0;
+                self.grid[tidx] = 1;
 
-                    // Update Elf position
-                    *ox = (tidx % GRID_SIZE) as i32;
-                    *oy = (tidx / GRID_SIZE) as i32;
-                    moved = true;
-                }
+                // Update Elf position
+                *ox = (tidx % GRID_SIZE) as i32;
+                *oy = (tidx / GRID_SIZE) as i32;
+                moved = true;
             }
         }
         moved

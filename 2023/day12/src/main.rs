@@ -174,23 +174,22 @@ impl ConditionRecord {
         size_index: usize,
         lookup: &mut Vec<Vec<Option<usize>>>,
     ) -> usize {
-        if let Some(&size) = sizes.get(size_index) {
-            if let Some(spring) = springs.get(start_index..start_index + size) {
-                if !spring.contains('.') {
-                    if let Some(next_char) = springs.chars().nth(start_index + size) {
-                        if next_char != '#' {
-                            return ConditionRecord::get_arrangement_count(
-                                springs,
-                                sizes,
-                                start_index + size + 1,
-                                size_index + 1,
-                                lookup,
-                            );
-                        }
-                    } else {
-                        return if sizes.len() == size_index + 1 { 1 } else { 0 };
-                    }
+        if let Some(&size) = sizes.get(size_index)
+            && let Some(spring) = springs.get(start_index..start_index + size)
+            && !spring.contains('.')
+        {
+            if let Some(next_char) = springs.chars().nth(start_index + size) {
+                if next_char != '#' {
+                    return ConditionRecord::get_arrangement_count(
+                        springs,
+                        sizes,
+                        start_index + size + 1,
+                        size_index + 1,
+                        lookup,
+                    );
                 }
+            } else {
+                return if sizes.len() == size_index + 1 { 1 } else { 0 };
             }
         }
 

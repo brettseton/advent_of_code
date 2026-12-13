@@ -240,11 +240,11 @@ fn find_optimal_path_tiles(
         Direction::East,
         Direction::West,
     ] {
-        if let Some(&cost) = costs.get(&(end, dir)) {
-            if cost == min_end_cost {
-                queue.push((end, dir));
-                visited_states.insert((end, dir));
-            }
+        if let Some(&cost) = costs.get(&(end, dir))
+            && cost == min_end_cost
+        {
+            queue.push((end, dir));
+            visited_states.insert((end, dir));
         }
     }
 

@@ -90,14 +90,14 @@ impl Blueprint {
                 continue;
             }
 
-            if let Some(wait_time) = state.wait_time_to_build(rtype, &self.costs[r_idx]) {
-                if state.time > wait_time + 1 {
-                    let next_state = state.build(rtype, wait_time, &self.costs[r_idx]);
-                    self.dfs(next_state, max_geodes);
+            if let Some(wait_time) = state.wait_time_to_build(rtype, &self.costs[r_idx])
+                && state.time > wait_time + 1
+            {
+                let next_state = state.build(rtype, wait_time, &self.costs[r_idx]);
+                self.dfs(next_state, max_geodes);
 
-                    if rtype == Resource::Geode && wait_time == 0 {
-                        return;
-                    }
+                if rtype == Resource::Geode && wait_time == 0 {
+                    return;
                 }
             }
         }

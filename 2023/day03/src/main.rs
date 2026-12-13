@@ -248,60 +248,9 @@ fn get_gears(
             let y = line_index - 1;
             if let Some(prev) = str.lines().nth(y) {
                 for x in start_x..=end_x {
-                    if let Some(ch) = prev.chars().nth(x) {
-                        if ch.is_ascii_digit() {
-                            numbers.insert(
-                                parts
-                                    .iter()
-                                    .find(|p| {
-                                        p.line_number == y && x >= p.start_index && x <= p.end_index
-                                    })
-                                    .expect("what happened?")
-                                    .clone(),
-                            );
-                        }
-                    }
-                }
-            }
-        }
-
-        if let Some(ch) = line.chars().nth(start_x) {
-            if ch.is_ascii_digit() {
-                numbers.insert(
-                    parts
-                        .iter()
-                        .find(|p| {
-                            p.line_number == line_index
-                                && start_x >= p.start_index
-                                && start_x <= p.end_index
-                        })
-                        .expect("what happened?")
-                        .clone(),
-                );
-            }
-        }
-
-        if let Some(ch) = line.chars().nth(end_x) {
-            if ch.is_ascii_digit() {
-                numbers.insert(
-                    parts
-                        .iter()
-                        .find(|p| {
-                            p.line_number == line_index
-                                && end_x >= p.start_index
-                                && end_x <= p.end_index
-                        })
-                        .expect("what happened?")
-                        .clone(),
-                );
-            }
-        }
-
-        let y = line_index + 1;
-        if let Some(next) = str.lines().nth(y) {
-            for x in start_x..=end_x {
-                if let Some(ch) = next.chars().nth(x) {
-                    if ch.is_ascii_digit() {
+                    if let Some(ch) = prev.chars().nth(x)
+                        && ch.is_ascii_digit()
+                    {
                         numbers.insert(
                             parts
                                 .iter()
@@ -312,6 +261,55 @@ fn get_gears(
                                 .clone(),
                         );
                     }
+                }
+            }
+        }
+
+        if let Some(ch) = line.chars().nth(start_x)
+            && ch.is_ascii_digit()
+        {
+            numbers.insert(
+                parts
+                    .iter()
+                    .find(|p| {
+                        p.line_number == line_index
+                            && start_x >= p.start_index
+                            && start_x <= p.end_index
+                    })
+                    .expect("what happened?")
+                    .clone(),
+            );
+        }
+
+        if let Some(ch) = line.chars().nth(end_x)
+            && ch.is_ascii_digit()
+        {
+            numbers.insert(
+                parts
+                    .iter()
+                    .find(|p| {
+                        p.line_number == line_index
+                            && end_x >= p.start_index
+                            && end_x <= p.end_index
+                    })
+                    .expect("what happened?")
+                    .clone(),
+            );
+        }
+
+        let y = line_index + 1;
+        if let Some(next) = str.lines().nth(y) {
+            for x in start_x..=end_x {
+                if let Some(ch) = next.chars().nth(x)
+                    && ch.is_ascii_digit()
+                {
+                    numbers.insert(
+                        parts
+                            .iter()
+                            .find(|p| p.line_number == y && x >= p.start_index && x <= p.end_index)
+                            .expect("what happened?")
+                            .clone(),
+                    );
                 }
             }
         }
@@ -374,36 +372,36 @@ fn is_part(number: &Number, str: &str) -> bool {
         number.end_index + 1
     };
 
-    if number.line_number > 0 {
-        if let Some(prev) = str.lines().nth(number.line_number - 1) {
-            for x in start_x..=end_x {
-                if let Some(ch) = prev.chars().nth(x) {
-                    if !(ch.is_ascii_digit() || ch == '.') {
-                        return true;
-                    }
-                }
+    if number.line_number > 0
+        && let Some(prev) = str.lines().nth(number.line_number - 1)
+    {
+        for x in start_x..=end_x {
+            if let Some(ch) = prev.chars().nth(x)
+                && !(ch.is_ascii_digit() || ch == '.')
+            {
+                return true;
             }
         }
     }
 
-    if let Some(ch) = line.chars().nth(start_x) {
-        if !(ch.is_ascii_digit() || ch == '.') {
-            return true;
-        }
+    if let Some(ch) = line.chars().nth(start_x)
+        && !(ch.is_ascii_digit() || ch == '.')
+    {
+        return true;
     }
 
-    if let Some(ch) = line.chars().nth(end_x) {
-        if !(ch.is_ascii_digit() || ch == '.') {
-            return true;
-        }
+    if let Some(ch) = line.chars().nth(end_x)
+        && !(ch.is_ascii_digit() || ch == '.')
+    {
+        return true;
     }
 
     if let Some(next) = str.lines().nth(number.line_number + 1) {
         for x in start_x..=end_x {
-            if let Some(ch) = next.chars().nth(x) {
-                if !(ch.is_ascii_digit() || ch == '.') {
-                    return true;
-                }
+            if let Some(ch) = next.chars().nth(x)
+                && !(ch.is_ascii_digit() || ch == '.')
+            {
+                return true;
             }
         }
     }

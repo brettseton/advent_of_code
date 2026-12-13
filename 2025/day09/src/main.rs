@@ -95,7 +95,7 @@ trait AreaCalculator {
     fn build_prefix_sums(&self, mapper: &CoordinateMapper, green: &[Vec<bool>]) -> Vec<Vec<i128>>;
 
     fn rectangle_sum(prefix_sums: &[Vec<i128>], x1: usize, x2: usize, y1: usize, y2: usize)
-        -> i128;
+    -> i128;
 }
 
 struct DefaultAreaCalculator;

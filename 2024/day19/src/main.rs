@@ -25,11 +25,11 @@ fn can_form_design(design: &str, patterns: &[&str], memo: &mut HashMap<String, b
     }
 
     for pattern in patterns {
-        if let Some(remaining_design) = design.strip_prefix(pattern) {
-            if can_form_design(remaining_design, patterns, memo) {
-                memo.insert(design.to_string(), true);
-                return true;
-            }
+        if let Some(remaining_design) = design.strip_prefix(pattern)
+            && can_form_design(remaining_design, patterns, memo)
+        {
+            memo.insert(design.to_string(), true);
+            return true;
         }
     }
 

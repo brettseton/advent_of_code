@@ -173,16 +173,16 @@ impl Contraption {
         traveling: Direction,
         queue: &mut Vec<Beam>,
     ) {
-        if let Some(new_x) = x.checked_add_signed(dx) {
-            if let Some(new_y) = y.checked_add_signed(dy) {
-                if new_x < self.width && new_y < self.height {
-                    queue.push(Beam {
-                        x: new_x,
-                        y: new_y,
-                        traveling,
-                    });
-                }
-            }
+        if let Some(new_x) = x.checked_add_signed(dx)
+            && let Some(new_y) = y.checked_add_signed(dy)
+            && new_x < self.width
+            && new_y < self.height
+        {
+            queue.push(Beam {
+                x: new_x,
+                y: new_y,
+                traveling,
+            });
         }
     }
 }

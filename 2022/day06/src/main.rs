@@ -7,10 +7,10 @@ fn find_marker(input: &str, size: usize) -> Option<usize> {
     let mut start = 0;
 
     for (i, &byte) in bytes.iter().enumerate() {
-        if let Some(prev_pos) = last_seen[byte as usize] {
-            if prev_pos >= start {
-                start = prev_pos + 1;
-            }
+        if let Some(prev_pos) = last_seen[byte as usize]
+            && prev_pos >= start
+        {
+            start = prev_pos + 1;
         }
         last_seen[byte as usize] = Some(i);
 

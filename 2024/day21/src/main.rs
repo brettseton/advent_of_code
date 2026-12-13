@@ -111,12 +111,13 @@ impl Keypad {
             ];
 
             for (neighbor, direction) in neighbors {
-                if let Some(key) = layout.get(&neighbor) {
-                    if *key != Empty && key != start_key {
-                        let mut next_path = path.clone();
-                        next_path.push(direction);
-                        to_do.push_back((neighbor, next_path));
-                    }
+                if let Some(key) = layout.get(&neighbor)
+                    && *key != Empty
+                    && key != start_key
+                {
+                    let mut next_path = path.clone();
+                    next_path.push(direction);
+                    to_do.push_back((neighbor, next_path));
                 }
             }
         }
@@ -193,10 +194,10 @@ impl ComplexityCalculator {
         if current == max {
             1
         } else {
-            if let Some(path_cost) = memo.get(&path) {
-                if let Some(cost) = path_cost.get(&current) {
-                    return *cost;
-                }
+            if let Some(path_cost) = memo.get(&path)
+                && let Some(cost) = path_cost.get(&current)
+            {
+                return *cost;
             }
 
             let next_path = (if current == 0 {

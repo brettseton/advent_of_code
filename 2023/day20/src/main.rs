@@ -165,10 +165,10 @@ impl Machine {
 
             while let Some(signal) = queue.pop_front() {
                 if signal.to == rx_parent_id && signal.state {
-                    if let Some(val) = visited.get_mut(&signal.from) {
-                        if *val == 0 {
-                            *val = i;
-                        }
+                    if let Some(val) = visited.get_mut(&signal.from)
+                        && *val == 0
+                    {
+                        *val = i;
                     }
 
                     if visited.values().all(|&v| v != 0) {

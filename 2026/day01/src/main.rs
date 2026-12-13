@@ -28,11 +28,11 @@ impl FrequencyRanking {
         Self(ranked.into_iter().map(|(_, id)| id).collect())
     }
 
-    fn least_common(&self, n: usize) -> impl Iterator<Item = u64> + '_ {
+    fn least_common(&self, n: usize) -> impl Iterator<Item = u64> {
         self.0.iter().copied().take(n)
     }
 
-    fn most_common(&self, n: usize) -> impl Iterator<Item = u64> + '_ {
+    fn most_common(&self, n: usize) -> impl Iterator<Item = u64> {
         self.0.iter().copied().rev().take(n)
     }
 }

@@ -115,15 +115,14 @@ impl FromStr for Network {
         let mut nodes = HashMap::new();
 
         for line in str.lines().skip(2) {
-            if let [node, map] = &line.split('=').map(String::from).collect::<Vec<String>>()[..] {
-                if let [left, right] =
+            if let [node, map] = &line.split('=').map(String::from).collect::<Vec<String>>()[..]
+                && let [left, right] =
                     &map.split(',').map(String::from).collect::<Vec<String>>()[..]
-                {
-                    nodes.insert(
-                        node.trim().to_string(),
-                        (left[2..=4].to_string(), right[1..=3].to_string()),
-                    );
-                }
+            {
+                nodes.insert(
+                    node.trim().to_string(),
+                    (left[2..=4].to_string(), right[1..=3].to_string()),
+                );
             }
         }
         return Ok(Network {

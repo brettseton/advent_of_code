@@ -48,16 +48,17 @@ fn find_mul_instructions_with_state(input: &str) -> Vec<(u32, u32)> {
             continue;
         }
 
-        if enabled && remaining.starts_with("mul") {
-            if let Some(cap) = re.find(remaining) {
-                if let Some(captures) = re.captures(cap.as_str()) {
-                    let x = captures[1].parse::<u32>().unwrap();
-                    let y = captures[2].parse::<u32>().unwrap();
-                    instructions.push((x, y));
-                }
-                pos += cap.end() - cap.start();
-                continue;
+        if enabled
+            && remaining.starts_with("mul")
+            && let Some(cap) = re.find(remaining)
+        {
+            if let Some(captures) = re.captures(cap.as_str()) {
+                let x = captures[1].parse::<u32>().unwrap();
+                let y = captures[2].parse::<u32>().unwrap();
+                instructions.push((x, y));
             }
+            pos += cap.end() - cap.start();
+            continue;
         }
 
         pos += 1;

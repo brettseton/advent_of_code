@@ -85,8 +85,16 @@ impl FromStr for Almanac {
     fn from_str(str: &str) -> Result<Self, Self::Err> {
         let seeds: Vec<usize>;
         let maps: Vec<Map>;
-        if let [seed_str, seed_to_soil_str, soil_to_fertilizer_str, fertilizer_to_water_str, water_to_light_str, light_to_temperature_str, temperature_to_humidity_str, humidity_to_location_str] =
-            &str.split("\n\n").map(String::from).collect::<Vec<String>>()[..]
+        if let [
+            seed_str,
+            seed_to_soil_str,
+            soil_to_fertilizer_str,
+            fertilizer_to_water_str,
+            water_to_light_str,
+            light_to_temperature_str,
+            temperature_to_humidity_str,
+            humidity_to_location_str,
+        ] = &str.split("\n\n").map(String::from).collect::<Vec<String>>()[..]
         {
             seeds = seed_str
                 .split(':')
