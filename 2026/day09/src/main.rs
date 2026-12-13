@@ -20,7 +20,12 @@ impl Direction {
     }
 
     fn opposite(self) -> Self {
-        Self::ALL[(self as usize + 2) % 4]
+        match self {
+            Self::Up => Self::Down,
+            Self::Right => Self::Left,
+            Self::Down => Self::Up,
+            Self::Left => Self::Right,
+        }
     }
 }
 
@@ -45,9 +50,15 @@ impl Shape {
     ];
 
     fn parse(symbol: u8) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|shape| b"|-F7LJ"[*shape as usize] == symbol)
+        match symbol {
+            b'|' => Some(Self::Vertical),
+            b'-' => Some(Self::Horizontal),
+            b'F' => Some(Self::DownRight),
+            b'7' => Some(Self::DownLeft),
+            b'L' => Some(Self::UpRight),
+            b'J' => Some(Self::UpLeft),
+            _ => None,
+        }
     }
 
     fn from_sides(sides: u8) -> Option<Self> {
@@ -68,7 +79,14 @@ impl Shape {
     }
 
     fn print_time(self) -> u64 {
-        [2, 3, 5, 7, 11, 13][self as usize]
+        match self {
+            Self::Vertical => 2,
+            Self::Horizontal => 3,
+            Self::DownRight => 5,
+            Self::DownLeft => 7,
+            Self::UpRight => 11,
+            Self::UpLeft => 13,
+        }
     }
 }
 

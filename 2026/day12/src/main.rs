@@ -133,6 +133,10 @@ impl Plan<'_> {
         block * 4 + side as usize
     }
 
+    fn block_and_side(door: Door) -> (usize, Side) {
+        (door / 4, Side::ALL[door % 4])
+    }
+
     fn connects(&self, block: usize, from: Side, to: Side) -> bool {
         self.below[self.blocks[block]].connects(from, to)
     }
@@ -143,7 +147,7 @@ impl Plan<'_> {
         came_from[start] = Some(start);
         let mut pending = vec![start];
         while let Some(door) = pending.pop() {
-            let (block, entered) = (door / 4, Side::ALL[door % 4]);
+            let (block, entered) = Self::block_and_side(door);
             for exit in Side::ALL {
                 if exit == entered || !self.connects(block, entered, exit) {
                     continue;
@@ -175,10 +179,12 @@ impl Plan<'_> {
         }];
         let mut door = Self::door(block, entered);
         while let Some(previous) = came_from[door].filter(|&previous| previous != door) {
+            let (previous_block, previous_entered) = Self::block_and_side(previous);
+            let (_, entered) = Self::block_and_side(door);
             legs.push(Leg {
-                room: self.blocks[previous / 4],
-                from: Side::ALL[previous % 4],
-                to: Side::ALL[door % 4].opposite(),
+                room: self.blocks[previous_block],
+                from: previous_entered,
+                to: entered.opposite(),
             });
             door = previous;
         }
@@ -194,7 +200,7 @@ impl Plan<'_> {
     }
 
     fn linked_doors(&self, door: Door) -> impl Iterator<Item = Door> + '_ {
-        let (block, side) = (door / 4, Side::ALL[door % 4]);
+        let (block, side) = Self::block_and_side(door);
         let inside = Side::ALL
             .into_iter()
             .filter(move |&other| other != side && self.connects(block, side, other))
@@ -273,6 +279,25 @@ impl Room {
     }
 }
 
+struct Diagram<'a> {
+    name: u8,
+    rows: Vec<&'a str>,
+}
+
+impl<'a> Diagram<'a> {
+    fn parse(text: &'a str) -> Self {
+        let mut lines = text.lines().filter(|line| !line.is_empty());
+        let header = lines.next().expect("room has a header");
+        match header.as_bytes() {
+            [b'"', name, b'"', b':'] => Self {
+                name: *name,
+                rows: lines.collect(),
+            },
+            _ => panic!("bad room header {header:?}"),
+        }
+    }
+}
+
 struct Schematic {
     grid: Grid,
     rooms: Vec<Room>,
@@ -281,20 +306,19 @@ struct Schematic {
 
 impl Schematic {
     fn parse(input: &str) -> Self {
-        let diagrams: Vec<(u8, Vec<&str>)> =
-            input.split("Room ").skip(1).map(Self::diagrams).collect();
-        let size = diagrams[0].1.len() / 2;
+        let diagrams: Vec<Diagram> = input.split("Room ").skip(1).map(Diagram::parse).collect();
+        let size = diagrams[0].rows.len() / 2;
         let grid = Grid { size };
         let mut by_name = [None; 256];
-        for (index, &(name, _)) in diagrams.iter().enumerate() {
-            by_name[usize::from(name)] = Some(index);
+        for (index, diagram) in diagrams.iter().enumerate() {
+            by_name[usize::from(diagram.name)] = Some(index);
         }
         let index = |name: u8| {
             by_name[usize::from(name)].unwrap_or_else(|| panic!("no room named {:?}", name as char))
         };
         let rooms = diagrams
             .iter()
-            .map(|(name, rows)| {
+            .map(|Diagram { name, rows }| {
                 assert!(
                     rows.len() == 2 * size && rows.iter().all(|row| row.len() == size),
                     "room {:?} must be two diagrams of the same size as the others",
@@ -320,15 +344,6 @@ impl Schematic {
             grid,
             rooms,
             workshop: index(WORKSHOP_ROOM),
-        }
-    }
-
-    fn diagrams(text: &str) -> (u8, Vec<&str>) {
-        let mut lines = text.lines().filter(|line| !line.is_empty());
-        let header = lines.next().expect("room has a header");
-        match header.as_bytes() {
-            [b'"', name, b'"', b':'] => (*name, lines.collect()),
-            _ => panic!("bad room header {header:?}"),
         }
     }
 

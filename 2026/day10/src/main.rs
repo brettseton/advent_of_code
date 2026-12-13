@@ -188,6 +188,12 @@ struct Region {
 }
 
 impl Region {
+    fn parse_all(input: &str) -> impl Iterator<Item = Self> + '_ {
+        input
+            .split("\n\n")
+            .map(|region| Self::parse(region.trim_end_matches('\n')))
+    }
+
     fn parse(text: &str) -> Self {
         let rows: Vec<&str> = text.lines().collect();
         let width = rows.first().map_or(0, |row| row.len());
@@ -289,20 +295,14 @@ impl Region {
     }
 }
 
-fn regions(input: &str) -> impl Iterator<Item = Region> + '_ {
-    input
-        .split("\n\n")
-        .map(|region| Region::parse(region.trim_end_matches('\n')))
-}
-
 fn part1(input: &str) -> u64 {
-    regions(input)
+    Region::parse_all(input)
         .map(|region| region.separate_instructions() as u64)
         .product()
 }
 
 fn part2(input: &str) -> u64 {
-    regions(input)
+    Region::parse_all(input)
         .map(|region| region.broadcast_instructions() as u64)
         .product()
 }

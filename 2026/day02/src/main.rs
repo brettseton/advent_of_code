@@ -47,14 +47,7 @@ impl Color {
     }
 
     fn offset(self) -> usize {
-        match self {
-            Color::Red => 0,
-            Color::Orange => 1,
-            Color::Yellow => 2,
-            Color::Green => 3,
-            Color::Blue => 4,
-            Color::Violet => 5,
-        }
+        self as usize
     }
 
     /// Steps to the next waypoint of `to`. A repeat of the current color travels a full cycle.

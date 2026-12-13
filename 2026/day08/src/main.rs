@@ -35,7 +35,11 @@ impl<'a> WordPass<'a> {
     fn password(&self) -> String {
         let length = usize::try_from(self.length).expect("password fits in memory");
         let mut letters = vec![0; length];
-        self.copy_letters(self.start - 1, &mut letters);
+        let first = self
+            .start
+            .checked_sub(1)
+            .expect("password start is 1-based");
+        self.copy_letters(first, &mut letters);
         String::from_utf8(letters).expect("seed is text")
     }
 

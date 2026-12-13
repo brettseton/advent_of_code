@@ -43,10 +43,26 @@ struct Reach {
 }
 
 impl Reach {
-    fn edges(&self) -> [(i128, i128); 2] {
+    fn edges(&self) -> [Edge; 2] {
         let inputs = i128::from(self.inputs);
-        [(self.span.low, inputs), (self.span.high + 1, -inputs)]
+        [
+            Edge {
+                at: self.span.low,
+                change: inputs,
+            },
+            Edge {
+                at: self.span.high + 1,
+                change: -inputs,
+            },
+        ]
     }
+}
+
+/// Where the number of inputs reaching a location changes, and by how much.
+#[derive(Clone, Copy)]
+struct Edge {
+    at: i128,
+    change: i128,
 }
 
 enum Operation {
@@ -135,12 +151,12 @@ impl Instruction {
     }
 }
 
-/// Reused across instructions; each edge is a position and a change in input count.
+/// Reused across instructions.
 #[derive(Default)]
 struct Edges {
-    taken: Vec<(i128, i128)>,
-    kept: Vec<(i128, i128)>,
-    merged: Vec<(i128, i128)>,
+    taken: Vec<Edge>,
+    kept: Vec<Edge>,
+    merged: Vec<Edge>,
 }
 
 impl Edges {
@@ -167,11 +183,11 @@ impl Edges {
         }
     }
 
-    fn merge(&mut self) -> &[(i128, i128)] {
+    fn merge(&mut self) -> &[Edge] {
         self.merged.clear();
         let (mut taken, mut kept) = (self.taken.as_slice(), self.kept.as_slice());
         while let ([first_taken, rest_taken @ ..], [first_kept, rest_kept @ ..]) = (taken, kept) {
-            if first_kept.0 < first_taken.0 {
+            if first_kept.at < first_taken.at {
                 self.merged.push(*first_kept);
                 kept = rest_kept;
             } else {
@@ -202,16 +218,13 @@ impl Program {
             edges.split(instruction, &reached);
             reached.clear();
             let mut inputs = 0;
-            for pair in edges.merge().windows(2) {
-                let [(at, change), (next, _)] = pair else {
-                    unreachable!()
-                };
-                inputs += change;
-                if inputs > 0 && at < next {
+            for [edge, next] in edges.merge().array_windows() {
+                inputs += edge.change;
+                if inputs > 0 && edge.at < next.at {
                     reached.push(Reach {
                         span: Span {
-                            low: *at,
-                            high: next - 1,
+                            low: edge.at,
+                            high: next.at - 1,
                         },
                         inputs: u64::try_from(inputs).expect("input count fits in u64"),
                     });

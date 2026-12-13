@@ -9,7 +9,11 @@ struct FrequencyRanking(Vec<u64>);
 impl FrequencyRanking {
     fn parse(input: &str) -> Self {
         let mut counts: Vec<u32> = Vec::new();
-        for id in input.lines().filter_map(|l| l.trim().parse::<usize>().ok()) {
+        for line in input.lines() {
+            let id: usize = line
+                .trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("bad container ID {line:?}"));
             if id >= counts.len() {
                 counts.resize(id + 1, 0);
             }
