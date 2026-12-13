@@ -40,41 +40,24 @@ impl<'a> CalibrationDocument<'a> {
             }
         }
 
-        iter.next();
-        Some(value)
-    }
-
-    fn check_pattern_rev(
-        iter: &mut std::iter::Peekable<std::iter::Rev<std::str::Chars>>,
-        pattern: &str,
-        value: u32,
-    ) -> Option<u32> {
-        let mut iter_clone = iter.clone();
-        for expected_char in pattern.chars() {
-            if iter_clone.next()? != expected_char {
-                return None;
-            }
-        }
-
-        iter_clone.next();
         Some(value)
     }
 
     fn line_value(line: &str) -> u32 {
         let mut d1 = 0;
-        let mut chars = line.chars().peekable();
+        let mut chars = line.chars();
 
         while let Some(ch) = chars.next() {
             if let Some(value) = match ch {
-                'o' => Self::check_pattern(&mut chars.clone(), "ne", 1),
-                't' => Self::check_pattern(&mut chars.clone(), "wo", 2)
-                    .or_else(|| Self::check_pattern(&mut chars.clone(), "hree", 3)),
-                'f' => Self::check_pattern(&mut chars.clone(), "our", 4)
-                    .or_else(|| Self::check_pattern(&mut chars.clone(), "ive", 5)),
-                's' => Self::check_pattern(&mut chars.clone(), "ix", 6)
-                    .or_else(|| Self::check_pattern(&mut chars.clone(), "even", 7)),
-                'e' => Self::check_pattern(&mut chars.clone(), "ight", 8),
-                'n' => Self::check_pattern(&mut chars.clone(), "ine", 9),
+                'o' => Self::check_pattern(chars.clone(), "ne", 1),
+                't' => Self::check_pattern(chars.clone(), "wo", 2)
+                    .or_else(|| Self::check_pattern(chars.clone(), "hree", 3)),
+                'f' => Self::check_pattern(chars.clone(), "our", 4)
+                    .or_else(|| Self::check_pattern(chars.clone(), "ive", 5)),
+                's' => Self::check_pattern(chars.clone(), "ix", 6)
+                    .or_else(|| Self::check_pattern(chars.clone(), "even", 7)),
+                'e' => Self::check_pattern(chars.clone(), "ight", 8),
+                'n' => Self::check_pattern(chars.clone(), "ine", 9),
                 _ => None,
             } {
                 d1 = value;
@@ -88,19 +71,19 @@ impl<'a> CalibrationDocument<'a> {
         }
 
         let mut d2 = 0;
-        let mut chars_rev = line.chars().rev().peekable();
+        let mut chars_rev = line.chars().rev();
 
         while let Some(ch) = chars_rev.next() {
             if let Some(value) = match ch {
-                'e' => Self::check_pattern_rev(&mut chars_rev, "no", 1)
-                    .or_else(|| Self::check_pattern_rev(&mut chars_rev, "erht", 3))
-                    .or_else(|| Self::check_pattern_rev(&mut chars_rev, "vif", 5))
-                    .or_else(|| Self::check_pattern_rev(&mut chars_rev, "nin", 9)),
-                'o' => Self::check_pattern_rev(&mut chars_rev, "wt", 2),
-                'r' => Self::check_pattern_rev(&mut chars_rev, "uof", 4),
-                'x' => Self::check_pattern_rev(&mut chars_rev, "is", 6),
-                'n' => Self::check_pattern_rev(&mut chars_rev, "eves", 7),
-                't' => Self::check_pattern_rev(&mut chars_rev, "hgie", 8),
+                'e' => Self::check_pattern(chars_rev.clone(), "no", 1)
+                    .or_else(|| Self::check_pattern(chars_rev.clone(), "erht", 3))
+                    .or_else(|| Self::check_pattern(chars_rev.clone(), "vif", 5))
+                    .or_else(|| Self::check_pattern(chars_rev.clone(), "nin", 9)),
+                'o' => Self::check_pattern(chars_rev.clone(), "wt", 2),
+                'r' => Self::check_pattern(chars_rev.clone(), "uof", 4),
+                'x' => Self::check_pattern(chars_rev.clone(), "is", 6),
+                'n' => Self::check_pattern(chars_rev.clone(), "eves", 7),
+                't' => Self::check_pattern(chars_rev.clone(), "hgie", 8),
                 _ => None,
             } {
                 d2 = value;

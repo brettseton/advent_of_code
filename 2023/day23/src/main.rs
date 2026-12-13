@@ -60,7 +60,7 @@ impl Trail {
             Direction::South if y + 1 < self.height => cell + self.width,
             Direction::West if x > 0 => cell - 1,
             Direction::East if x + 1 < self.width => cell + 1,
-            _ => return None,
+            Direction::North | Direction::East | Direction::South | Direction::West => return None,
         };
         (self.grid[next] != b'#').then_some(next)
     }

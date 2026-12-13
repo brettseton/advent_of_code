@@ -172,7 +172,7 @@ impl Contraption {
                     };
                 }
                 Cell::Empty => empties |= 1 << (position - 1),
-                _ => {
+                Cell::Slash | Cell::Backslash | Cell::Pipe | Cell::Dash => {
                     return Segment {
                         target: Some(self.node_ids[index] * 4 + direction as usize),
                         slot,

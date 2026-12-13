@@ -26,4 +26,4 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets --release -- -D warnings
       - name: Test
-        run: cargo test --release
+        run: cargo test --profile ci

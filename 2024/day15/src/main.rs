@@ -137,7 +137,7 @@ impl Warehouse {
                     y: new_row,
                 };
             }
-            _ => {}
+            Cell::Wall | Cell::Robot => {}
         }
     }
 
@@ -154,7 +154,7 @@ impl Warehouse {
                         y: curr_row,
                     });
                 }
-                _ => {}
+                Cell::Box | Cell::BoxLeft | Cell::BoxRight | Cell::Robot => {}
             }
             curr_col = usize::try_from(i32::try_from(curr_col).expect("value fits in i32") + dx)
                 .expect("value fits in usize");
@@ -232,7 +232,7 @@ impl Warehouse {
                     Cell::Box | Cell::BoxLeft => {
                         sum += i32::try_from(100 * row + col).expect("value fits in i32");
                     }
-                    _ => {}
+                    Cell::Empty | Cell::Wall | Cell::BoxRight | Cell::Robot => {}
                 }
             }
         }

@@ -172,7 +172,7 @@ impl UnionFind {
         self.size[big] += self.size[small];
     }
 
-    fn top_n_circuits(&mut self, n: usize) -> Option<Vec<usize>> {
+    fn top_n_circuits(&self, n: usize) -> Option<Vec<usize>> {
         let mut sizes: Vec<usize> = (0..self.parent.len())
             .filter(|&i| self.parent[i] == i)
             .map(|i| self.size[i])

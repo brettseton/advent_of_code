@@ -116,7 +116,7 @@ impl Computer {
     fn output_string(&mut self) -> String {
         self.run_program()
             .iter()
-            .map(std::string::ToString::to_string)
+            .map(ToString::to_string)
             .collect::<Vec<String>>()
             .join(",")
     }

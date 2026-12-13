@@ -5,6 +5,18 @@ const UNREADABLE: u8 = b'?';
 
 struct Barcode<'a>(&'a [u8]);
 
+struct Document(Vec<u8>);
+
+impl Document {
+    fn parse(input: &str) -> Self {
+        Self(input.lines().flat_map(str::bytes).collect())
+    }
+
+    fn min_instructions(&self) -> usize {
+        Barcode(&self.0).min_instructions()
+    }
+}
+
 impl Barcode<'_> {
     fn min_instructions(&self) -> usize {
         let len = self.0.len();
@@ -32,8 +44,7 @@ fn part1(input: &str) -> usize {
 }
 
 fn part2(input: &str) -> usize {
-    let document: Vec<u8> = input.lines().flat_map(str::bytes).collect();
-    Barcode(&document).min_instructions()
+    Document::parse(input).min_instructions()
 }
 
 fn main() {

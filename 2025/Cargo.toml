@@ -2,8 +2,21 @@
 members = ["day*"]
 resolver = "3"
 
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_qualifications = "warn"
+
 [workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+needless_pass_by_ref_mut = "warn"
+unnecessary_struct_initialization = "warn"
+unused_peekable = "warn"
+wildcard_enum_match_arm = "warn"
 needless_return = "allow"
 redundant_field_names = "allow"
 upper_case_acronyms = "allow"
-pedantic = { level = "warn", priority = -1 }
+
+[profile.ci]
+inherits = "release"
+overflow-checks = true
+debug-assertions = true

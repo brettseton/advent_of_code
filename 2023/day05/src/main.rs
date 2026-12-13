@@ -145,10 +145,7 @@ impl Map {
                 }
             }
             if destination_ranges.is_empty() {
-                destination_ranges.push(SeedRange {
-                    start: seed_range.start,
-                    range: seed_range.range,
-                });
+                destination_ranges.push(seed_range);
             }
             all_destination_ranges.append(&mut destination_ranges);
         }

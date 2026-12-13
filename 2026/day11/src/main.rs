@@ -225,6 +225,13 @@ impl Program {
         Self(input.lines().map(Instruction::parse).collect())
     }
 
+    fn single_location(&self, item: i128) -> i128 {
+        match self.reach(Span::point(item))[..] {
+            [Reach { span, .. }] if span.low == span.high => span.low,
+            _ => panic!("the program must map one item to one location"),
+        }
+    }
+
     fn reach(&self, start: Span) -> Vec<Reach> {
         let mut reached = vec![Reach {
             span: start,
@@ -253,10 +260,7 @@ impl Program {
 }
 
 fn part1(input: &str) -> i128 {
-    match Program::parse(input).reach(Span::point(ITEM_NUMBER))[..] {
-        [Reach { span, .. }] if span.low == span.high => span.low,
-        _ => panic!("the program must map one item to one location"),
-    }
+    Program::parse(input).single_location(ITEM_NUMBER)
 }
 
 fn part2(input: &str) -> u64 {

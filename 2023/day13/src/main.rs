@@ -29,10 +29,7 @@ struct AshRockMap {
 impl AshRockMap {
     fn parse(input: &str) -> Self {
         Self {
-            map: input
-                .lines()
-                .map(std::string::ToString::to_string)
-                .collect(),
+            map: input.lines().map(ToString::to_string).collect(),
         }
     }
 

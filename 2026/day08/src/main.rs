@@ -32,6 +32,11 @@ impl<'a> WordPass<'a> {
         }
     }
 
+    fn shifted(mut self, shift: u64) -> Self {
+        self.start += shift;
+        self
+    }
+
     fn password(&self) -> String {
         let length = usize::try_from(self.length).expect("password fits in memory");
         let mut letters = vec![0; length];
@@ -78,9 +83,7 @@ fn part1(input: &str) -> String {
 }
 
 fn part2(input: &str) -> String {
-    let mut pass = WordPass::parse(input);
-    pass.start += PART2_START_SHIFT;
-    pass.password()
+    WordPass::parse(input).shifted(PART2_START_SHIFT).password()
 }
 
 fn main() {

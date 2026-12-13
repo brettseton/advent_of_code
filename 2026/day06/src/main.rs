@@ -347,10 +347,10 @@ fn part1(input: &str) -> usize {
     Wiring::parse(input).layout().centre().index()
 }
 
-fn part2(input: &str) -> String {
+fn part2(input: &str, anchors: &[(LightId, Point); 3], light: LightId) -> String {
     Wiring::parse(input)
         .layout()
-        .locate(&PART2_ANCHORS, PART2_LIGHT)
+        .locate(anchors, light)
         .to_string()
 }
 
@@ -358,12 +358,14 @@ fn main() {
     println!("Part 1 test 1: {}", part1(TEST_INPUT_1));
     println!("Part 1 test 2: {}", part1(TEST_INPUT_2));
 
-    let example = Wiring::parse(TEST_INPUT_1).layout();
     println!(
         "Part 2 test 1: {}",
-        example.locate(&EXAMPLE_ANCHORS, EXAMPLE_LIGHT)
+        part2(TEST_INPUT_1, &EXAMPLE_ANCHORS, EXAMPLE_LIGHT)
     );
-    println!("Part 2 test 2: {}", part2(TEST_INPUT_2));
+    println!(
+        "Part 2 test 2: {}",
+        part2(TEST_INPUT_2, &PART2_ANCHORS, PART2_LIGHT)
+    );
 }
 
 #[cfg(test)]
@@ -382,15 +384,14 @@ mod tests {
 
     #[test]
     fn test1_part2() {
-        let layout = Wiring::parse(TEST_INPUT_1).layout();
         assert_eq!(
-            layout.locate(&EXAMPLE_ANCHORS, EXAMPLE_LIGHT),
-            Point::new(12, 22)
+            part2(TEST_INPUT_1, &EXAMPLE_ANCHORS, EXAMPLE_LIGHT),
+            "12,22"
         );
     }
 
     #[test]
     fn test2_part2() {
-        assert_eq!(part2(TEST_INPUT_2), "38,52");
+        assert_eq!(part2(TEST_INPUT_2, &PART2_ANCHORS, PART2_LIGHT), "38,52");
     }
 }
